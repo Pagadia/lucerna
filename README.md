@@ -2,7 +2,17 @@
 
 Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
 
-<!-- Hier 1–3 Screenshots einfügen, z. B.: ![Bibliothek](docs/screenshot-bibliothek.png) -->
+<img width="2560" height="1392" alt="Screenshot 1" src="https://github.com/user-attachments/assets/1a299e2e-5731-4841-b477-e4ce7b834988" />
+
+<img width="2560" height="1392" alt="Screenshot 5" src="https://github.com/user-attachments/assets/7b1d55e2-bcef-4d28-9ee5-9e5d11eb1883" />
+
+<img width="2560" height="1392" alt="Screenshot 2" src="https://github.com/user-attachments/assets/aa942b48-0886-4d9f-bd15-4e1c5ac267bf" />
+
+<img width="809" height="798" alt="Screenshot 3" src="https://github.com/user-attachments/assets/68f97e0c-bb12-48b0-bb06-820abf9de4d2" />
+
+<img width="2560" height="1392" alt="Screenshot 4" src="https://github.com/user-attachments/assets/5e131cf5-b878-4dc5-9b08-28bcfdd52313" />
+
+
 
 ## Funktionen
 
