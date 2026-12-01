@@ -46,7 +46,11 @@ npm run dist       # Windows-Installer bauen (landet im Ordner dist)
 
 ## Lizenz
 
-Lucerna steht unter der [MIT-Lizenz](LICENSE).
+Lucerna steht unter der [GNU General Public License v3.0](LICENSE).
+Du darfst das Programm frei nutzen, verändern und weitergeben. Wer es weitergibt oder verändert anbietet, muss den Quellcode ebenfalls unter der GPL-3.0 offenlegen.
+
+Der Name „Lucerna“ und das Logo sind nicht Teil der Lizenz.
+
 Verwendete Fremdkomponenten und deren Lizenzen: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 © 2026 Daniel Grüssing
