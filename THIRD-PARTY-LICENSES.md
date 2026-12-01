@@ -1,6 +1,6 @@
 # Fremdkomponenten in Lucerna
 
-Lucerna selbst steht unter der MIT-Lizenz. Folgende Komponenten anderer Urheber werden mitgeliefert oder zur Laufzeit genutzt:
+Lucerna selbst steht unter der GNU General Public License v3.0. Folgende Komponenten anderer Urheber werden mitgeliefert oder zur Laufzeit genutzt:
 
 | Komponente | Zweck | Lizenz | Quelle |
 |---|---|---|---|
