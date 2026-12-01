@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: lucerna-thumb:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'">
+<title>Lucerna</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="logo"></span>Lucerna</div>
+  <nav class="modules">
+    <button data-mod="library" class="active" title="Bibliothek (G)">Bibliothek</button>
+    <button data-mod="develop" title="Entwickeln (D)">Entwickeln</button>
+    <button data-mod="compare" title="Vergleichen: 2–4 markierte Fotos nebeneinander (C)">Vergleich</button>
+  </nav>
+  <div class="spacer"></div>
+  <button id="btnImport" title="Fotos von der Speicherkarte importieren (Strg+I)">Importieren…</button>
+  <button id="btnExport" class="primary" title="Exportieren (Strg+E)">Exportieren…</button>
+  <button id="btnSettings" class="icon" title="Einstellungen">
+    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+  </button>
+</header>
+
+<main>
+  <aside id="left" class="panel">
+    <div id="libLeft">
+      <div class="sec">
+        <div class="sec-h">Ordner</div>
+        <div class="row gap"><button id="btnOpen" class="wide">Ordner öffnen…</button><button id="btnPath" title="Pfad eingeben, z. B. \\NAS\Fotos">Pfad…</button></div>
+        <div id="crumbs" class="crumbs"></div>
+        <div id="subfolders" class="list"></div>
+        <div class="sub-h">Favoriten <button id="btnFav" class="mini" title="Aktuellen Ordner als Favorit merken">+</button></div>
+        <div id="favorites" class="list"></div>
+        <div class="sub-h">Zuletzt geöffnet</div>
+        <div id="recent" class="list"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Filter <button id="btnFilterReset" class="mini" title="Filter zurücksetzen">↺</button></div>
+        <label class="field">Suche<input id="fSearch" type="search" placeholder="Dateiname"></label>
+        <label class="field">Bewertung
+          <select id="fRating"><option value="0">Alle</option><option value="1">ab ★</option><option value="2">ab ★★</option><option value="3">ab ★★★</option><option value="4">ab ★★★★</option><option value="5">★★★★★</option></select>
+        </label>
+        <label class="field">Markierung
+          <select id="fFlag"><option value="all">Alle</option><option value="pick">Nur ausgewählte</option><option value="norej">Abgelehnte ausblenden</option><option value="rej">Nur abgelehnte</option></select>
+        </label>
+        <label class="field">Dateityp
+          <select id="fType"><option value="all">Alle</option><option value="raw">Nur RAW</option><option value="jpeg">Nur JPEG</option><option value="other">Andere Formate</option></select>
+        </label>
+        <label class="field">Status
+          <select id="fEdit"><option value="all">Alle</option><option value="edited">Bearbeitet</option><option value="unedited">Unbearbeitet</option></select>
+        </label>
+        <label class="check"><input id="fHidePair" type="checkbox" checked> JPEG neben RAW ausblenden</label>
+        <div class="row gap" style="margin-bottom:9px">
+          <label class="check" style="margin:0"><input id="fStack" type="checkbox"> Serien stapeln</label>
+          <select id="fStackGap" title="Höchster Abstand zwischen zwei Aufnahmen einer Serie" style="margin-left:auto;background:#1a1a1a;border:1px solid #3d3d3d;border-radius:5px;padding:3px 5px">
+            <option value="1">≤ 1 s</option><option value="2" selected>≤ 2 s</option><option value="5">≤ 5 s</option><option value="15">≤ 15 s</option></select>
+        </div>
+        <label class="field">Sortieren
+          <span class="row"><select id="fSort"><option value="name">Dateiname</option><option value="date">Aufnahmedatum</option><option value="rating">Bewertung</option><option value="type">Dateityp</option></select>
+          <button id="fSortDir" class="mini" title="Reihenfolge umkehren">↑</button></span>
+        </label>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Aufnahmedaten <button id="btnAdvReset" class="mini" title="Zurücksetzen">↺</button></div>
+        <label class="field">Objektiv<select id="aLens"><option value="">Alle</option></select></label>
+        <label class="field">Kamera<select id="aCamera"><option value="">Alle</option></select></label>
+        <label class="field">Brennweite (mm)<span class="row gap"><input id="aFMin" type="number" placeholder="von" min="1"><input id="aFMax" type="number" placeholder="bis" min="1"></span></label>
+        <label class="field">ISO<span class="row gap"><input id="aIsoMin" type="number" placeholder="von" min="50"><input id="aIsoMax" type="number" placeholder="bis" min="50"></span></label>
+        <label class="field">Zeitraum<span class="row gap"><input id="aFrom" type="date"><input id="aTo" type="date"></span></label>
+      </div>
+    </div>
+    <div id="devLeft" class="hidden">
+      <div class="sec">
+        <div class="sec-h">Vorgaben</div>
+        <div id="presetList" class="list presets"></div>
+        <button id="btnSavePreset" class="wide">Aktuelle Einstellungen speichern…</button>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Verlauf</div>
+        <div id="history" class="list history"></div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="center">
+    <div id="grid" class="view" tabindex="0"></div>
+    <div id="compare" class="view hidden"></div>
+    <div id="develop" class="view hidden">
+      <div class="dev-toolbar">
+        <div id="devTitle" class="dev-title"></div>
+        <div class="spacer"></div>
+        <button id="btnMask" class="tool" title="Masken – Bereiche gezielt bearbeiten (M)">
+          <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="9" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="12" r="6" fill="currentColor" opacity=".45"/></svg> Masken</button>
+        <button id="btnSpot" class="tool" title="Retusche – Flecken entfernen (Q)">
+          <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="8" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="15" r="5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg> Retusche</button>
+        <button id="btnCrop" class="tool" title="Zuschneiden &amp; Ausrichten (R)">
+          <svg viewBox="0 0 24 24" width="17" height="17"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 2v16h16M2 6h16v16"/></svg> Zuschneiden</button>
+        <button id="btnZoom" class="tool" title="Zoom: Mausrad am Cursor, Klick oder Z = Einpassen/100 %, Leertaste oder mittlere Maustaste = verschieben">
+          <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="2.4"/></svg> <span id="zoomLabel">Einpassen</span></button>
+        <button id="btnBefore" class="tool" title="Vorher/Nachher (Taste \ gedrückt halten)">Vorher</button>
+        <button id="btnSaveAs" class="tool" title="Dieses Foto in ein anderes Format speichern (Strg+Umschalt+S)">Speichern als…</button>
+      </div>
+      <div id="stage">
+        <canvas id="canvas"></canvas>
+        <div id="beforeTag" class="tag hidden">Vorher</div>
+        <div id="stageMsg" class="stage-msg hidden"></div>
+      </div>
+      <div id="filmstrip"></div>
+    </div>
+    <footer id="status">
+      <span id="statusText">Kein Ordner geöffnet</span>
+      <span class="spacer"></span>
+      <span id="busy" class="busy hidden"></span>
+      <label id="sizeCtl" class="size-ctl">Größe <input id="thumbSize" type="range" min="110" max="360" value="190"></label>
+    </footer>
+  </section>
+
+  <aside id="right" class="panel">
+    <div id="libRight">
+      <div class="sec">
+        <div class="sec-h">Bewertung</div>
+        <div id="rateStars" class="stars big"></div>
+        <div class="row gap">
+          <button class="flagbtn" data-flag="1" title="Auswählen (P)">⚑ Auswählen</button>
+          <button class="flagbtn" data-flag="-1" title="Ablehnen (X)">✕ Ablehnen</button>
+          <button class="flagbtn" data-flag="0" title="Markierung aufheben (U)">○</button>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Bildinfo</div>
+        <dl id="info" class="info"></dl>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Vergleichen &amp; Aufräumen</div>
+        <button id="libCompare" class="wide" title="2–4 markierte Fotos oder eine Serie nebeneinander vergleichen (C)">Markierte vergleichen</button>
+        <button id="libCleanup" class="wide" style="margin-top:6px" title="Abgelehnte Fotos in den Unterordner „Aussortiert“ verschieben">Abgelehnte aussortieren…</button>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Schnellexport</div>
+        <div class="row gap"><select id="libExpPreset" style="flex:1;background:#1a1a1a;border:1px solid #3d3d3d;border-radius:5px;padding:5px 7px"></select><button id="libExpGo" title="Markierte Fotos mit dieser Vorlage exportieren">Los</button></div>
+        <button id="libSaveAs" class="wide" style="margin-top:6px" title="In ein anderes Format speichern – PNG, JPEG, WebP, TIFF, AVIF (Strg+Umschalt+S)">Speichern als…</button>
+      </div>
+      <div class="sec">
+        <div class="sec-h">Schnellanpassung</div>
+        <label class="field">Vorgabe anwenden<select id="libPreset"><option value="">– wählen –</option></select></label>
+        <div class="row gap">
+          <button id="libCopy" class="wide">Einstellungen kopieren</button>
+          <button id="libPaste" class="wide">Einfügen</button>
+        </div>
+        <button id="libReset" class="wide">Bearbeitung zurücksetzen</button>
+      </div>
+    </div>
+    <div id="devRight" class="hidden">
+      <div class="histo-wrap">
+        <canvas id="histo" width="300" height="110"></canvas>
+        <div id="histoInfo" class="histo-info"></div>
+      </div>
+      <div id="panels"></div>
+      <div class="dev-actions">
+        <button id="btnUndo" title="Rückgängig (Strg+Z)">↶</button>
+        <button id="btnRedo" title="Wiederholen (Strg+Y)">↷</button>
+        <button id="btnCopy" title="Einstellungen kopieren (Strg+Umschalt+C)">Kopieren</button>
+        <button id="btnPaste" title="Einstellungen einfügen (Strg+Umschalt+V)">Einfügen</button>
+        <button id="btnReset" title="Alles zurücksetzen">Zurücksetzen</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="modalWrap" class="hidden"><div id="modal" role="dialog"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="api.js"></script>
+<script src="../shared/pipeline.js"></script>
+<script src="menu.js"></script>
+<script src="app.js"></script>
+<script src="develop.js"></script>
+<script src="compare.js"></script>
+</body>
+</html>

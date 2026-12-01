@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#357A53"/>
+      <stop offset="1" stop-color="#245A3B"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E4EDE7"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.4" r="0.62">
+      <stop offset="0" stop-color="#FFF4C8"/>
+      <stop offset="0.35" stop-color="#FFD54A"/>
+      <stop offset="1" stop-color="#F5A623"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Grundfläche wie bei den anderen Programmen: grün, abgerundet -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <g>
+    <!-- Fotos hinter der Kamera -->
+    <g transform="rotate(10 655 300)">
+      <rect x="560" y="220" width="200" height="160" rx="14" fill="#FFFFFF" opacity="0.4"/>
+    </g>
+    <g transform="rotate(-3 640 300)">
+      <rect x="540" y="214" width="200" height="160" rx="14" fill="#FFFFFF"/>
+      <rect x="554" y="228" width="172" height="132" rx="6" fill="#CFE6D8"/>
+      <circle cx="690" cy="258" r="16" fill="#FFC93C"/>
+      <path d="M554 330 l52 -50 l38 34 l26 -22 l56 50 v12 a6 6 0 0 1 -6 6 h-160 a6 6 0 0 1 -6 -6 z" fill="#3E8A5E"/>
+    </g>
+    <!-- Kamera -->
+    <path fill="url(#body)" d="M300 322 h70 l26 -42 h112 l26 42 h138 a40 40 0 0 1 40 40 v178 a40 40 0 0 1 -40 40 h-372 a40 40 0 0 1 -40 -40 v-178 a40 40 0 0 1 40 -40 z"/>
+    <rect x="300" y="300" width="56" height="16" rx="6" fill="#E4EDE7"/>
+    <!-- Objektiv -->
+    <circle cx="482" cy="452" r="112" fill="#245A3B"/>
+    <circle cx="482" cy="452" r="92" fill="#2F6E4B"/>
+    <circle cx="482" cy="452" r="74" fill="url(#light)"/>
+    <circle cx="458" cy="426" r="16" fill="#FFFFFF" opacity="0.85"/>
+    <!-- Sucherlicht -->
+    <circle cx="628" cy="366" r="14" fill="#FFC93C"/>
+  </g>
+  <!-- Schriftzug -->
+  <text x="512" y="760" text-anchor="middle" font-family="Fira Sans" font-weight="600"
+        font-size="104" letter-spacing="14" fill="#FFFFFF">LUCERNA</text>
+</svg>

@@ -1,0 +1,241 @@
+﻿Lucerna 1.7.1 – schlanke Fotoentwicklung für RAW und JPEG
+=========================================================
+
+Lucerna ist ein eigenes Programm zum Sichten und Entwickeln von Fotos, vor allem
+von RAW-Dateien (ARW) der Sony A7R V. Bewusst schlank: ohne
+Katalog, Abo und Ballast – Ordner öffnen, bewerten, entwickeln, exportieren.
+
+Die Originale werden nie verändert. Bearbeitungen, Sterne und Markierungen
+speichert Lucerna in einer kleinen Datei neben jedem Foto, z. B.
+DSC01234.ARW.lucerna.json. Kopierst du den Ordner, wandern die Bearbeitungen mit.
+
+
+WINDOWS-PROGRAMM BAUEN
+----------------------
+1. Einmalig Node.js (LTS-Version) von https://nodejs.org installieren.
+2. Die ZIP an einen lokalen Ort entpacken, z. B. C:\Lucerna-Build
+   (nicht ins OneDrive).
+3. Doppelklick auf "Windows-Programm-bauen.bat".
+   Das Skript
+     - lädt LibRaw (den RAW-Entwickler) von libraw.org,
+     - installiert die Pakete,
+     - baut das Setup.
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.7.1.exe".
+   Ein Update über eine ältere Version installieren reicht – Bearbeitungen
+   und Einstellungen bleiben erhalten.
+4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
+   auf "Weitere Informationen" und dann "Trotzdem ausführen" klicken
+   (das Programm ist nicht signiert).
+
+Zum schnellen Ausprobieren ohne Installation: nach Schritt 3
+"Lucerna-direkt-starten.bat" doppelklicken.
+
+Falls LibRaw nicht automatisch geladen werden kann:
+von https://www.libraw.org/download das Paket "LibRaw-x.y.z-Win64.zip" laden,
+aus dessen Ordner "bin" die Datei dcraw_emu.exe und alle .dll-Dateien nach
+vendor\libraw\win kopieren und das Build-Skript erneut starten.
+Alternativ in Lucerna unter Einstellungen (Zahnrad) dcraw_emu.exe auswählen.
+
+
+DATEIFORMATE
+------------
+RAW:    ARW (Sony – verlustfrei komprimiert, unkomprimiert und komprimiert),
+        außerdem CR2, CR3, NEF, RAF, ORF, RW2, DNG u. v. m. (alles, was LibRaw kann)
+Bilder: JPEG, PNG (auch 16 Bit), TIFF (auch 16 Bit), WebP, AVIF, GIF
+Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Daten
+
+Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
+standardmäßig aus (Filter links).
+
+
+NEU IN 1.7.1
+------------
+- Neuer Name: Aus „Lumen“ wird „Lucerna“ (lateinisch „Lampe, Leuchte“), weil es
+  bereits Bildbearbeitungs-Apps namens Lumen gibt. Einstellungen, Vorgaben und
+  KI-Modell werden beim ersten Start übernommen; alte Bearbeitungsdateien
+  *.lumen.json werden weiter gelesen und beim Speichern zu *.lucerna.json.
+- Eigene Begriffe: „Schnellanpassung“ (Bibliothek), „Dunst“ (Präsenz) und
+  „Retusche“ (Flecken entfernen, Taste Q).
+
+
+NEU IN 1.7
+----------
+- Motiv und Himmel per Rahmen auswählen: Nach Klick auf „✦ Motiv“ bzw.
+  „✦ Himmel“ einen Rahmen um das gewünschte Objekt ziehen – die KI sucht nur
+  darin. Enter oder Doppelklick nimmt wie bisher das ganze Bild, Esc bricht ab.
+  Der Rahmen bleibt bei der Maske gespeichert: an Ecken/Kanten ziehen oder
+  verschieben, dann wird automatisch neu erkannt. Rechtsklick auf die Maske:
+  „Rahmen neu ziehen und erkennen“, „Neu erkennen“, „Rahmen entfernen“.
+- Speichern als (Strg+Umschalt+S, Knopf in der Werkzeugleiste, rechts in der
+  Bibliothek oder per Rechtsklick): Fotos direkt als PNG, JPEG, WebP, TIFF oder
+  AVIF speichern – auch mehrere auf einmal. Wahlweise mit Bearbeitungen oder
+  das Original unverändert umgewandelt (Aufnahmedaten bleiben erhalten,
+  16 Bit bleibt bei PNG/TIFF erhalten). Ablage neben dem Original oder in einem
+  wählbaren Ordner, der Name bleibt gleich, Originale werden nie überschrieben.
+
+NEU IN 1.6
+----------
+- Rechtsklick-Menüs überall mit den wichtigsten Befehlen:
+  Fotos in der Bibliothek (Öffnen, Vergleichen, Sterne, Markierung, Einstellungen
+  kopieren/einfügen, Vorgaben, Export, Schnellexport, im Explorer zeigen,
+  aussortieren), leere Fläche (Ordner, Import, Sortieren, Serien), Ordnerliste
+  (Favorit, Import-Ziel), Bild im Entwickeln-Modul (Zoom, Vorher, Clipping, Auto,
+  Weißabgleich an dieser Stelle, Werkzeuge, neue Maske, Rückgängig, Vorgaben,
+  Bewertung, Export), Filmstreifen, Masken, Flecken, Vorgaben, Verlauf, Vergleich
+  („Dieses auswählen, andere ablehnen“) und Textfelder (Kopieren/Einfügen).
+  Die Menüs lassen sich auch mit den Pfeiltasten und Enter bedienen.
+
+NEU IN 1.5
+----------
+- Import (Knopf „Importieren…“ oder Strg+I): Fotos von der Speicherkarte direkt
+  in Datumsordner kopieren, z. B. \\NAS\Fotos\2026\2026-11-29 Garten.
+  Speicherkarten mit DCIM-Ordner werden erkannt, bereits vorhandene Dateien
+  übersprungen, die Karte bleibt unverändert. Wahlweise nur RAW bei RAW+JPEG.
+- Vergleich (C oder „Vergleich“ oben): 2–4 markierte Fotos oder eine Serie
+  nebeneinander. Mausrad-Zoom und Verschieben laufen in allen Feldern
+  gleichzeitig, beim Hineinzoomen in voller Auflösung. Sterne/Markierung
+  gelten für das aktive (orange umrandete) Feld, Pfeiltasten wechseln es,
+  Enter öffnet es im Entwickeln-Modul, Esc zurück.
+- Serien stapeln (Filter links): Aufnahmen mit höchstens 1/2/5/15 Sekunden
+  Abstand werden zu einem Stapel zusammengefasst. Klick auf die Zahl oder S
+  klappt auf. Eine gewählte Serie lässt sich direkt vergleichen (C).
+- Suche nach Aufnahmedaten (links „Aufnahmedaten“): Objektiv, Kamera,
+  Brennweite, ISO und Zeitraum.
+- Aufräumen: „Abgelehnte aussortieren…“ (rechts) bzw. Entf verschiebt Fotos
+  in den Unterordner „Aussortiert“ – nichts wird gelöscht, „Rückgängig“ möglich.
+- Export-Vorlagen: im Export-Dialog eigene Vorlagen speichern; rechts in der
+  Bibliothek „Schnellexport“ mit einem Klick.
+- „Pfad…“ neben „Ordner öffnen“: Netzwerkpfade wie \\NAS\Fotos direkt eingeben.
+- Mac-Version: siehe Abschnitt MAC.
+
+NEU IN 1.4
+----------
+- Neue Rauschreduzierung (Wavelet-Verfahren) für hohe ISO: Regler „Luminanz“,
+  „Details erhalten“ und „Farbe“ unter Details. Einzelne Ausreißerpixel werden
+  zusätzlich entfernt. Die Wirkung beurteilt man am besten bei 100 %.
+  Vorgabe „Hohe ISO“ angepasst.
+- „Dunst“ (Grundeinstellungen > Präsenz): positiv = klarer,
+  negativ = mehr Dunst/Stimmung. Neue Vorgabe „Landschaft klar“.
+- Retusche (Q oder Knopf „Retusche“): auf einen Sensorfleck oder eine
+  kleine Störung klicken – Lucerna erkennt Mitte und Größe, sucht eine passende
+  Quelle und gleicht die Helligkeit an. Quelle per Ziehen verschieben,
+  [ und ] = Größe, Entf = Fleck löschen.
+
+NEU IN 1.3
+----------
+- Gradationskurve für RGB sowie Rot, Grün und Blau einzeln, mit Histogramm im
+  Hintergrund und Vorlagen (Linear, Mittlerer/Starker Kontrast).
+- Farbmischer (HSL): Farbton, Sättigung und Luminanz für Rot, Orange, Gelb, Grün,
+  Aquamarin, Blau, Lila und Magenta getrennt einstellen.
+- Weißabgleich-Pipette (W): auf etwas Graues oder Weißes klicken – fertig.
+- Clipping-Anzeige (J oder Klick auf die Ecken des Histogramms):
+  rot = ausgefressene Lichter, blau = abgesoffene Tiefen.
+
+NEU IN 1.2
+----------
+- Zoom mit dem Mausrad genau an der Stelle, wo der Mauszeiger steht
+  (bis 400 %). Beim Hineinzoomen lädt Lucerna den sichtbaren Ausschnitt
+  automatisch in voller Auflösung nach. Verschieben: Bild ziehen,
+  Leertaste + ziehen oder mittlere Maustaste. Funktioniert auch beim
+  Zuschneiden und Maskenmalen.
+
+NEU IN 1.1
+----------
+- Deutlich schneller bei Ordnern im Netzwerk (NAS): Der Ordner erscheint sofort,
+  Aufnahmedaten werden im Hintergrund gelesen und gemerkt. Miniaturen kommen aus
+  der kleinen eingebetteten Vorschau statt aus den RAW-Daten. Beim Öffnen eines
+  Fotos erscheint sofort die Kamera-Vorschau, während die RAW-Datei entwickelt wird.
+- Fehler behoben: Große RAW-Dateien (z. B. 61 MP) wurden fast schwarz angezeigt.
+- Objektivkorrektur: Verzeichnung, Vignettierung und Farbsäume mit den Daten,
+  die die Kamera in die ARW-Datei schreibt (Sony und viele Sigma-/Tamron-Objektive).
+- Auto-Knopf: schlägt Belichtung, Ton und Weißabgleich vor (Strg+U).
+- Masken: Pinsel, Verlauf, Radial – mit eigenen Reglern für Belichtung, Kontrast,
+  Lichter, Tiefen, Temperatur, Tönung, Klarheit und Sättigung.
+- KI-Auswahl „Himmel“ und „Motiv“ – läuft komplett auf dem PC, keine Fotos gehen
+  ins Internet. Für „Motiv“ wird beim ersten Mal einmalig ein KI-Modell
+  (U²-Net, ca. 170 MB) von GitHub geladen.
+
+
+BEDIENUNG
+---------
+Bibliothek: Ordner links öffnen, Fotos im Raster ansehen, filtern, bewerten.
+            Doppelklick öffnet ein Foto im Entwickeln-Modul.
+Entwickeln: Regler rechts, Vorgaben und Verlauf links, Filmstreifen unten.
+            Doppelklick auf einen Reglernamen setzt ihn zurück.
+            Mausrad = zoomen am Mauszeiger, Klick ins Bild = Einpassen/100 %,
+            ziehen (gezoomt), Leertaste+ziehen oder mittlere Maustaste = verschieben.
+
+Tastenkürzel
+  G / D / C        Bibliothek / Entwickeln / Vergleich
+  Strg+I           Importieren
+  Strg+Umschalt+S  Speichern als (anderes Format)
+  S                Serie auf-/zuklappen (Bibliothek)
+  Entf             markierte Fotos aussortieren (Bibliothek)
+  Pfeiltasten      vorheriges / nächstes Foto
+  0 – 5            Sterne vergeben
+  P / X / U        auswählen / ablehnen / Markierung aufheben
+  R                Zuschneiden & Ausrichten (Enter oder Esc beendet)
+  Q                Retusche (Flecken entfernen)
+  W                Weißabgleich-Pipette
+  J                Clipping-Anzeige ein/aus
+  M                Masken ein/aus,  B = neue Pinselmaske
+  O                Maske rot einblenden (im Maskenmodus)
+  [ / ]            Pinsel kleiner / größer,  Alt gedrückt = radieren
+  Entf             gewählte Maske löschen
+  Strg+U           Auto
+  Z                Einpassen / 100 %
+  + / -            hinein- / herauszoomen
+  Esc              zurück zu Einpassen
+  \ (gedrückt)     Vorher-Ansicht
+  Strg+Z / Strg+Y  Rückgängig / Wiederholen
+  Strg+Umschalt+C  Einstellungen kopieren
+  Strg+Umschalt+V  Einstellungen einfügen (in der Bibliothek auf alle markierten)
+  Strg+A           alle Fotos markieren (Bibliothek)
+  Strg+E           Exportieren
+  Strg+O           Ordner öffnen
+  F12              Entwicklerwerkzeuge (bei Problemen)
+
+
+WO LIEGT WAS?
+-------------
+Bearbeitungen:   neben jedem Foto als *.lucerna.json
+Vorgaben, Einstellungen, Vorschau-Speicher, KI-Modell:
+                 %APPDATA%\Lucerna
+Export:          standardmäßig Unterordner "Export" im Fotoordner
+
+
+GRENZEN DIESER VERSION
+----------------------
+- Die Farben von RAW-Dateien können von anderen Programmen abweichen (Lucerna
+  nutzt die Farbmatrizen von LibRaw, keine herstellereigenen Kameraprofile).
+- Objektivkorrektur nur mit den Daten aus der Kamera (keine Objektiv-Datenbank);
+  Kamera-JPEGs sind meist schon korrigiert.
+- „Motiv“ und „Himmel“ erkennen nicht jedes Motiv perfekt; mit dem Pinsel
+  (Radieren) lässt sich nachbessern – oder eine neue Pinselmaske ergänzen.
+- Das erste Hineinzoomen in Details bzw. der Export einer 61-MP-RAW dauert einige
+  Sekunden, weil die Datei in voller Auflösung entwickelt wird.
+
+
+MAC
+---
+1. Node.js (LTS) von https://nodejs.org installieren.
+2. Die ZIP z. B. nach ~/Lucerna-Build entpacken (nicht in iCloud/OneDrive).
+3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
+   (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
+   Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.7.1-….dmg" im Ordner "dist".
+4. DMG öffnen, Lucerna in "Programme" ziehen.
+5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
+   Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:
+       xattr -cr /Applications/Lucerna.app
+Bearbeitungen (*.lucerna.json) sind zwischen Windows und Mac austauschbar –
+du kannst also auf beiden Rechnern am selben NAS-Ordner arbeiten.
+Kürzel: statt Strg die Taste ⌘ (Cmd); Entf = ⌘+Rückschritt.
+
+
+LIZENZEN
+--------
+Lucerna © 2026 Daniel Grüssing. Alle Rechte vorbehalten.
+Verwendet LibRaw (LGPL 2.1 / CDDL 1.0, https://www.libraw.org) als separates
+Programm, sharp/libvips (Apache 2.0 / LGPL 3.0), ONNX Runtime (MIT) und das
+Modell U²-Net (Apache 2.0, Qin et al.).

@@ -1,0 +1,1 @@
+LibRaw 0.22.3 (libraw.org)

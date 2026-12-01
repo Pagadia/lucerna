@@ -1,0 +1,3 @@
+Hier legt das Build-Skript automatisch dcraw_emu.exe und die DLLs von LibRaw ab
+(https://www.libraw.org, Windows-Paket "LibRaw-x.y.z-Win64.zip", Ordner "bin").
+Du kannst die Dateien auch von Hand hierher kopieren.

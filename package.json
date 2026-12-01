@@ -1,0 +1,101 @@
+{
+  "name": "lucerna",
+  "productName": "Lucerna",
+  "version": "1.7.1",
+  "description": "Lucerna – schlanke Fotoentwicklung für RAW und JPEG",
+  "author": "Daniel Grüssing",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64",
+    "dist:mac": "electron-builder --mac --arm64",
+    "test": "node test/pipeline.test.js",
+    "dist:mac-intel": "electron-builder --mac --x64"
+  },
+  "dependencies": {
+    "sharp": "^0.35.0"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "de.gruessing.lucerna",
+    "productName": "Lucerna",
+    "copyright": "© 2026 Daniel Grüssing",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "src/**/*",
+      "build/icon.*"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/libraw/${os}",
+        "to": "vendor/libraw/${os}",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lucerna",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Lucerna"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
+      "category": "public.app-category.photography",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/win32/**"
+      ]
+    },
+    "dmg": {
+      "title": "Lucerna ${version}"
+    },
+    "afterSign": "build/adhoc-sign.js"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "^1.20.0"
+  }
+}

@@ -1,0 +1,2 @@
+Hier legt das Build-Skript (Mac-Programm-bauen.command) automatisch dcraw_emu von LibRaw ab.
+Alternativ: brew install libraw

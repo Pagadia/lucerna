@@ -1,0 +1,46 @@
+name: Release bauen
+
+# Startet, sobald ein Versions-Tag wie v1.7.1 hochgeladen wird.
+# Über "Actions" > "Release bauen" > "Run workflow" auch von Hand startbar (nur Testbau, kein Release).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Windows-Installer bauen
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Installer als Testbau ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lucerna-Windows
+          path: dist/*.exe
+
+      - name: Release auf GitHub erstellen
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true
