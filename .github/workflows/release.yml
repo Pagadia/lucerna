@@ -1,7 +1,14 @@
 name: Release bauen
 
-# Startet, sobald ein Versions-Tag wie v1.7.1 hochgeladen wird.
-# Über "Actions" > "Release bauen" > "Run workflow" auch von Hand startbar (nur Testbau, kein Release).
+# Startet, sobald ein Versions-Tag wie v1.8.1 hochgeladen wird.
+# Über "Actions" > "Release bauen" > "Run workflow" auch von Hand startbar:
+#  - mit "Use workflow from: Branch main" = nur Testbau (Dateien unter "Artifacts")
+#  - mit "Use workflow from: Tags > v…"   = Release mit allen Dateien
+#
+# Gebaut wird:
+#  - Windows:  Lucerna Setup x.y.z.exe
+#  - Mac:      Lucerna-x.y.z-arm64.dmg (Apple-Chip M1/M2/M3/M4 …)
+#              Lucerna-x.y.z.dmg       (Intel-Prozessor)
 on:
   push:
     tags:
@@ -32,15 +39,92 @@ jobs:
       - name: Windows-Installer bauen
         run: npx electron-builder --win nsis --x64 --publish never
 
-      - name: Installer als Testbau ablegen
+      - name: Installer ablegen
         uses: actions/upload-artifact@v4
         with:
           name: Lucerna-Windows
           path: dist/*.exe
 
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest      # Apple-Chip (arm64)
+            arch: arm64
+          - runner: macos-15-intel    # Intel (x64)
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # LibRaw (dcraw_emu) aus dem Quellcode bauen – statisch gelinkt, damit das
+      # Programm auf jedem Mac ohne Homebrew läuft. Nur Systembibliotheken.
+      - name: LibRaw bauen
+        run: |
+          set -e
+          TARGET="$GITHUB_WORKSPACE/vendor/libraw/mac"
+          mkdir -p "$TARGET"
+          cd "$RUNNER_TEMP"
+          OK=0
+          for V in 0.22.3 0.22.2 0.22.1 0.22.0 0.21.4 0.21.3; do
+            if curl -fsSL "https://www.libraw.org/data/LibRaw-$V.tar.gz" -o libraw.tar.gz; then OK=1; break; fi
+          done
+          [ "$OK" = "1" ] || { echo "LibRaw-Quellcode nicht gefunden"; exit 1; }
+          tar xzf libraw.tar.gz
+          cd LibRaw-$V
+          ./configure --disable-shared --enable-static --disable-openmp \
+                      --disable-jpeg --disable-jasper --disable-lcms --disable-dependency-tracking
+          make -j"$(sysctl -n hw.ncpu)"
+          cp bin/dcraw_emu "$TARGET/"
+          strip "$TARGET/dcraw_emu" || true
+          cp COPYRIGHT LICENSE.LGPL LICENSE.CDDL "$TARGET/" 2>/dev/null || true
+          echo "LibRaw $V (aus dem Quellcode gebaut, $(uname -m))" > "$TARGET/VERSION.txt"
+          echo "--- Abhängigkeiten von dcraw_emu:"
+          otool -L "$TARGET/dcraw_emu"
+          if otool -L "$TARGET/dcraw_emu" | grep -E "/opt/homebrew|/usr/local"; then
+            echo "dcraw_emu hängt von Homebrew ab – das würde auf anderen Macs nicht laufen."; exit 1
+          fi
+          "$TARGET/dcraw_emu" -v 2>&1 | head -n 3 || true
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Mac-Programm bauen (${{ matrix.arch }})
+        run: npx electron-builder --mac dmg --${{ matrix.arch }} --publish never
+
+      - name: DMG ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lucerna-Mac-${{ matrix.arch }}
+          path: dist/*.dmg
+
+  release:
+    # Erst wenn Windows und beide Mac-Versionen fertig sind – und nur bei einem Versions-Tag
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dateien einsammeln
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Release auf GitHub erstellen
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.exe
+          files: |
+            dist/*.exe
+            dist/*.dmg
           generate_release_notes: true

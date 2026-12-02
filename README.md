@@ -1,6 +1,6 @@
 # Lucerna
 
-Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
+Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows und Mac zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
 
 ![Bibliothek: Ordneransicht mit Filtern, Bewertung und Bildinfo](docs/screenshots/1-bibliothek.jpg)
 
@@ -37,12 +37,27 @@ Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows zum Sichten und
 
 ## Download
 
-Den aktuellen Windows-Installer findest du unter **[Releases](../../releases/latest)**.
-Datei `Lucerna Setup x.y.z.exe` herunterladen und per Doppelklick installieren.
+Die aktuelle Version findest du unter **[Releases](../../releases/latest)**:
+
+| System | Datei |
+|---|---|
+| Windows 10/11 | `Lucerna Setup x.y.z.exe` – herunterladen und per Doppelklick installieren |
+| Mac mit Apple-Chip (M1, M2, M3, M4 …) | `Lucerna-x.y.z-arm64.dmg` |
+| Mac mit Intel-Prozessor | `Lucerna-x.y.z.dmg` |
+
+Auf dem Mac die DMG öffnen und Lucerna in den Ordner „Programme“ ziehen. Ausführliche Anleitungen: [README-Windows.txt](README-Windows.txt) und [README-Mac.txt](README-Mac.txt).
 
 ### Hinweis zur Windows-Warnung
 
 Lucerna ist derzeit noch nicht digital signiert. Windows zeigt deshalb beim ersten Start eventuell die Meldung „Der Computer wurde durch Windows geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Der komplette Quellcode ist hier einsehbar.
+
+### Hinweis für den Mac
+
+Lucerna ist nicht über ein Apple-Entwicklerkonto beglaubigt. Beim ersten Start unter macOS 15 oder neuer: **Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“**. Unter macOS 12–14: Rechtsklick auf Lucerna → **Öffnen**. Meldet macOS „Lucerna ist beschädigt“, hilft im Terminal einmalig:
+
+```
+xattr -cr /Applications/Lucerna.app
+```
 
 ## Selbst bauen
 
