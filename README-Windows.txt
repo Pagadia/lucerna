@@ -20,7 +20,7 @@ Die Originalfotos werden dabei nie verändert.
 
 2. INSTALLIEREN
 ---------------
-1. Die Datei „Lucerna Setup 1.7.1.exe“ auf den PC kopieren
+1. Die Datei „Lucerna Setup 1.8.0.exe“ auf den PC kopieren
    (z. B. in den Ordner „Downloads“) und doppelklicken.
 
 2. Windows zeigt eventuell die Meldung
@@ -119,6 +119,6 @@ Nur nötig, wenn kein fertiges Setup vorliegt:
 Details stehen in der Datei LIESMICH.txt im Projektordner.
 
 
-© 2026 Daniel Grüssing. Alle Rechte vorbehalten.
+© 2026 Daniel Grüssing. Lizenz: GNU General Public License v3.0 (GPL-3.0).
 Lucerna verwendet LibRaw (LGPL 2.1 / CDDL 1.0), sharp/libvips (Apache 2.0 /
 LGPL 3.0), ONNX Runtime (MIT) und das Modell U²-Net (Apache 2.0).

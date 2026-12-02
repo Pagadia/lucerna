@@ -39,7 +39,8 @@
     praesenz: ['clarity', 'dehaze', 'vibrance', 'saturation', 'bw'],
     kurve: ['curve'],
     farbe: ['hsl'],
-    details: ['sharpen', 'sharpenRadius', 'nrLuma', 'nrDetail', 'nrColor'],
+    details: ['sharpen', 'sharpenRadius'],
+    rauschen: ['nrLuma', 'nrDetail', 'nrColor'],
     effekte: ['vignette'],
     objektiv: ['lens'],
     geometrie: ['geom'],
@@ -192,7 +193,10 @@
     a.data = gaussLike(a.data, a.w, a.h, 7);
     const b = downLum(src, sw, sh, 900);
     b.data = gaussLike(b.data, b.w, b.h, 5);
-    return { a, b, haze: buildHaze(src, sw, sh) };
+    // mittlere Helligkeit (log2) – Drehpunkt für den Kontrast, damit er beim Belichten stabil bleibt
+    let ms = 0; for (let i = 0; i < a.data.length; i++) ms += a.data[i];
+    const midLog = a.data.length ? ms / a.data.length : Math.log2(0.18);
+    return { a, b, haze: buildHaze(src, sw, sh), midLog };
   }
 
   function sampleGuide(g, u, v) { // u,v in 0..1
@@ -270,11 +274,15 @@
     for (const st of strokes || []) {
       const R = Math.max(0.6, (st.size || 0.05) * L / 2), hard = 1 - Math.min(0.99, st.feather == null ? 0.5 : st.feather);
       const flow = st.flow == null ? 1 : st.flow, pts = st.pts || [];
+      // ovale Pinselspitze: Rundheit (1 = Kreis) und Winkel in Grad (im Bild)
+      const rnd = Math.max(0.1, Math.min(1, st.round == null ? 1 : st.round));
+      const an = (st.angle || 0) * Math.PI / 180, ca = Math.cos(an), sa = Math.sin(an);
       const stamp = (cx, cy) => {
         const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(w - 1, Math.ceil(cx + R));
         const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(h - 1, Math.ceil(cy + R));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const d = Math.hypot(x - cx, y - cy) / R;
+          const dx = x - cx, dy = y - cy;
+          const d = rnd === 1 ? Math.hypot(dx, dy) / R : Math.hypot(dx * ca + dy * sa, (-dx * sa + dy * ca) / rnd) / R;
           if (d >= 1) continue;
           const v = d <= hard ? 1 : smooth(1 - (d - hard) / (1 - hard));
           const i = y * w + x;
@@ -285,7 +293,7 @@
         const x = pts[i] * (w - 1), y = pts[i + 1] * (h - 1);
         if (i === 0) { stamp(x, y); continue; }
         const px = pts[i - 2] * (w - 1), py = pts[i - 1] * (h - 1);
-        const dist = Math.hypot(x - px, y - py), step = Math.max(0.5, R / 4), n = Math.ceil(dist / step);
+        const dist = Math.hypot(x - px, y - py), step = Math.max(0.5, R * rnd / 4), n = Math.ceil(dist / step);
         for (let k = 1; k <= n; k++) stamp(px + (x - px) * k / n, py + (y - py) * k / n);
       }
     }
@@ -608,21 +616,43 @@
     return encodeMaskGrid(u8, W, H);
   }
 
+  // Rauschreduzierung: oberhalb von 50 kräftiger zupacken (hohe ISO)
+  function nrBoost(v, base) { const t = Math.max(0, (v - 50) / 50); return base * (1 + 0.6 * t * t); }
+  // Vorschlag für die Rauschreduzierung anhand der ISO-Zahl (RAW stärker, JPEG ist in der Kamera schon entrauscht)
+  function noiseForIso(iso, isRaw) {
+    iso = +iso || 100;
+    const st = Math.log2(Math.max(50, iso) / 400); // Blendenstufen über ISO 400
+    const f = isRaw ? 1 : 0.5;
+    const r = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+    return {
+      nrLuma: r(f * (st <= 0 ? 0 : 6 + 14 * st), 0, 90),
+      nrColor: r(f * (25 + 9 * Math.max(0, st)), isRaw ? 20 : 0, 85),
+      nrDetail: r(55 - 4 * Math.max(0, st), 30, 60)
+    };
+  }
+
   // ---------------------------------------------------------------- Tonkurve (LUT)
   // LUT über linearen Wert 0..XMAX, quadratisch verteilt (feiner in den Tiefen)
   const XMAX = 32, LUTN = 8192;
-  function buildToneLUT(s, isRaw) {
+  const S0 = 0.8; // Beginn der weichen Schulter (RAW)
+  function shoulder(x) { return x > S0 ? S0 + (1 - S0) * (1 - Math.exp(-(x - S0) / (1 - S0))) : x; }
+  // Kontrast-Drehpunkt: dort, wo die Mitteltöne des Bildes nach der Belichtung liegen.
+  // So bleibt der Kontrast gleich, wenn nur die Belichtung geändert wird.
+  function contrastPivot(midLog, s, isRaw) {
+    if (midLog == null || !isFinite(midLog)) return 0.46;
+    const lin = Math.pow(2, midLog + s.exposure + (isRaw ? 0.45 : 0));
+    const y = oetf(Math.min(isRaw ? shoulder(lin) : lin, 1));
+    return Math.max(0.12, Math.min(0.7, y));
+  }
+  function buildToneLUT(s, isRaw, pivot) {
     const lut = new Float32Array(LUTN + 2);
     const c = (s.contrast + (isRaw ? 22 : 0)) / 100;
-    const k = Math.pow(2, c * 1.25), p = 0.46;
+    const k = Math.pow(2, c * 1.25), p = pivot || 0.46;
     const wv = s.whites / 100, bv = s.blacks / 100;
     for (let i = 0; i <= LUTN + 1; i++) {
       const t = i / LUTN, x = t * t * XMAX;
       let xc = x;
-      if (isRaw) { // weiche Schulter statt hartem Abschneiden
-        const s0 = 0.82;
-        if (x > s0) xc = s0 + (1 - s0) * (1 - Math.exp(-(x - s0) / (1 - s0)));
-      }
+      if (isRaw) xc = shoulder(x); // weiche Schulter statt hartem Abschneiden
       let y = oetf(Math.min(xc, 1));
       // Kontrast (S-Kurve um Mittelgrau)
       if (k !== 1) y = y < p ? p * Math.pow(y / p, k) : 1 - (1 - p) * Math.pow((1 - y) / (1 - p), k);
@@ -802,8 +832,8 @@
 
     // Radien in Pixeln dieser Auflösung
     const rSharp = Math.max(0.5, s.sharpenRadius * scale);
-    const lvL = s.nrLuma > 0 ? nrLevels(scale, NR_LUMA, Math.pow(s.nrLuma / 100, 1.2) * 1.6) : [];
-    const lvC = s.nrColor > 0 ? nrLevels(scale, NR_CHROMA, Math.pow(s.nrColor / 100, 1.1) * 1.8) : [];
+    const lvL = s.nrLuma > 0 ? nrLevels(scale, NR_LUMA, Math.pow(s.nrLuma / 100, 1.2) * nrBoost(s.nrLuma, 1.6)) : [];
+    const lvC = s.nrColor > 0 ? nrLevels(scale, NR_CHROMA, Math.pow(s.nrColor / 100, 1.1) * nrBoost(s.nrColor, 1.8)) : [];
     const rNRc = lvC.length, rNRl = lvL.length;
     const needNb = s.sharpen > 0 || rNRc || rNRl;
     const margin = needNb ? Math.ceil(Math.max(rSharp * 3, nrMargin(lvL), nrMargin(lvC))) + 2 : 0;
@@ -818,7 +848,7 @@
     mr *= ev; mg *= ev; mb *= ev;
     const logEv = Math.log2(Math.pow(2, s.exposure + (isRaw ? 0.45 : 0)));
 
-    const lut = buildToneLUT(s, isRaw);
+    const lut = buildToneLUT(s, isRaw, contrastPivot(guides && guides.midLog, s, isRaw));
     const sh_ = s.shadows / 100, hl_ = s.highlights / 100, cl_ = s.clarity / 100;
     const full0 = opts.full || { w: sw, h: sh, ox: 0, oy: 0 };
     const PM = prepareMasks(s.masks, full0.w, full0.h);
@@ -1306,7 +1336,7 @@
     buildGuides, render, histogram,
     frameSize, coverScale, frameToSourceFn, applyGeometry, cropInSource,
     srgb8ToLinear16, srgb16ToLinear16, oetf, eotf,
-    lensTables, correctLens, autoSettings,
+    lensTables, correctLens, autoSettings, noiseForIso,
     MASK_ADJ, maskAdjDefaults, prepareMasks, maskWeights, encodeMaskGrid, decodeMaskGrid, sourceToFrameFn,
     detectSky, refineMask, displaySmall,
     curveFn, HSL_CENTERS, applySpots, findSpotSource, estimateSpot,

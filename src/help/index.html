@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucerna – Anleitung</title>
+<link rel="stylesheet" href="help.css">
+</head>
+<body>
+<nav id="nav">
+  <div class="brand"><img src="../renderer/logo.png" alt=""> Lucerna <span>Anleitung</span></div>
+  <input id="q" type="search" placeholder="Suchen …" autocomplete="off">
+  <a href="#start">Erste Schritte</a>
+  <a href="#bibliothek">Bibliothek</a>
+  <a href="#import">Importieren</a>
+  <a href="#entwickeln">Entwickeln</a>
+  <a href="#rauschen">Rauschen &amp; Schärfen</a>
+  <a href="#masken">Masken</a>
+  <a href="#retusche">Retusche</a>
+  <a href="#zuschneiden">Zuschneiden</a>
+  <a href="#vergleich">Vergleich</a>
+  <a href="#export">Exportieren &amp; Speichern als</a>
+  <a href="#zusammenfuehren">Fokus-Stacking &amp; HDR</a>
+  <a href="#aussortieren">Aussortieren</a>
+  <a href="#menue">Menüband &amp; Rechtsklick</a>
+  <a href="#tasten">Tastenkürzel</a>
+  <a href="#fragen">Fragen &amp; Antworten</a>
+</nav>
+
+<main id="main">
+
+<section id="start">
+  <h1>Erste Schritte</h1>
+  <p class="lead">Lucerna ist ein schlankes Programm zum Sichten und Entwickeln von Fotos – vor allem von RAW-Dateien (ARW) der Sony A7R&nbsp;V, aber auch JPEG, PNG, TIFF, WebP und RAWs anderer Kameras.</p>
+  <ol class="steps">
+    <li><b>Ordner öffnen</b> – oben links „Ordner öffnen…“ oder <kbd>Strg</kbd>+<kbd>O</kbd>. Netzwerkordner (z.&nbsp;B. <code>\\NAS\Fotos</code>) gehen auch über „Pfad…“.</li>
+    <li><b>Sichten</b> – Fotos im Raster ansehen, mit <kbd>1</kbd>–<kbd>5</kbd> Sterne vergeben, mit <kbd>P</kbd> auswählen oder mit <kbd>X</kbd> ablehnen.</li>
+    <li><b>Entwickeln</b> – Doppelklick auf ein Foto (oder <kbd>D</kbd>) und rechts mit den Reglern bearbeiten. Ein Klick auf <b>✦ Auto</b> liefert einen guten Startpunkt.</li>
+    <li><b>Exportieren</b> – <kbd>Strg</kbd>+<kbd>E</kbd> speichert fertige JPEGs (oder TIFF, PNG, WebP) in einen Unterordner „Export“.</li>
+  </ol>
+  <div class="tip"><b>Die Originale bleiben immer unverändert.</b> Bearbeitungen, Sterne und Markierungen speichert Lucerna in einer kleinen Datei neben dem Foto, z.&nbsp;B. <code>DSC01234.ARW.lucerna.json</code>. Kopierst du den Ordner, wandern die Bearbeitungen mit – auch zwischen Windows und Mac.</div>
+  <p>Gespeichert wird automatisch. Es gibt keinen Katalog und keine Datenbank, die gepflegt werden muss.</p>
+</section>
+
+<section id="bibliothek">
+  <h2>Bibliothek</h2>
+  <figure><img src="img/lib.jpg" alt="Bibliothek mit Raster, Filtern und Bildinfo"><figcaption>Links Ordner und Filter, in der Mitte das Raster, rechts Bewertung, Bildinfo und Schnellanpassung.</figcaption></figure>
+  <h3>Links: Ordner und Filter</h3>
+  <ul>
+    <li><b>Ordner</b>: Unterordner, Favoriten und zuletzt geöffnete Ordner. Mit „+“ merkst du den aktuellen Ordner als Favorit.</li>
+    <li><b>Filter</b>: nach Dateiname, Sternen, Markierung, Dateityp (RAW/JPEG/…) und Status (bearbeitet/unbearbeitet). „JPEG neben RAW ausblenden“ blendet bei RAW+JPEG das doppelte JPEG aus.</li>
+    <li><b>Serien stapeln</b>: Aufnahmen kurz hintereinander (1–15 Sekunden Abstand) werden zu einem Stapel zusammengefasst. Klick auf die Zahl oder <kbd>S</kbd> klappt ihn auf.</li>
+    <li><b>Aufnahmedaten</b>: Suche nach Objektiv, Kamera, Brennweite, ISO und Zeitraum.</li>
+  </ul>
+  <h3>Rechts: Bewertung, Bildinfo, Schnellanpassung</h3>
+  <ul>
+    <li>Sterne und Markierung gelten für alle markierten Fotos.</li>
+    <li><b>Schnellexport</b> exportiert mit einer gespeicherten Export-Vorlage in einem Klick.</li>
+    <li><b>Schnellanpassung</b>: Vorgabe anwenden, Einstellungen kopieren/einfügen oder zurücksetzen – ohne ins Entwickeln-Modul zu wechseln.</li>
+  </ul>
+  <p>Mehrere Fotos markierst du mit <kbd>Strg</kbd>+Klick (einzeln) oder <kbd>Umschalt</kbd>+Klick (Bereich), alle mit <kbd>Strg</kbd>+<kbd>A</kbd>.</p>
+</section>
+
+<section id="import">
+  <h2>Importieren von der Speicherkarte</h2>
+  <p>„Importieren…“ oben rechts oder <kbd>Strg</kbd>+<kbd>I</kbd>. Lucerna erkennt Speicherkarten (Ordner DCIM) und kopiert die Fotos in Datumsordner, z.&nbsp;B. <code>\\NAS\Fotos\2026\2026-11-29 Garten</code>.</p>
+  <ul>
+    <li>Bereits vorhandene Fotos werden übersprungen, die Karte bleibt unverändert.</li>
+    <li>Wahlweise nur die RAW-Dateien übernehmen, wenn du RAW+JPEG fotografierst.</li>
+    <li>Das Import-Ziel kannst du per Rechtsklick auf einen Ordner links festlegen.</li>
+  </ul>
+</section>
+
+<section id="entwickeln">
+  <h2>Entwickeln</h2>
+  <figure><img src="img/dev.jpg" alt="Entwickeln-Modul"><figcaption>Links Vorgaben und Verlauf, in der Mitte das Foto mit Werkzeugleiste und Filmstreifen, rechts Histogramm und Regler.</figcaption></figure>
+  <h3>Bedienung</h3>
+  <ul>
+    <li><b>Zoomen</b> mit dem Mausrad genau dort, wo der Mauszeiger steht (bis 400&nbsp;%). Klick ins Bild oder <kbd>Z</kbd> wechselt zwischen Einpassen und 100&nbsp;%. Beim Hineinzoomen lädt Lucerna den Ausschnitt in voller Auflösung nach.</li>
+    <li><b>Verschieben</b>: gezoomtes Bild ziehen, <kbd>Leertaste</kbd>+ziehen oder mittlere Maustaste.</li>
+    <li><b>Vorher/Nachher</b>: Taste <kbd>\</kbd> gedrückt halten oder Knopf „Vorher“.</li>
+    <li><b>Regler zurücksetzen</b>: Doppelklick auf den Reglernamen. „zurücksetzen“ im Kopf eines Bereichs setzt den ganzen Bereich zurück.</li>
+    <li><b>Werte eintippen</b>: Klick auf die Zahl rechts neben dem Regler.</li>
+    <li><b>Verlauf</b> (links): jeder Schritt wird festgehalten – Klick springt zurück. <kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Strg</kbd>+<kbd>Y</kbd> für Rückgängig/Wiederholen.</li>
+  </ul>
+  <h3>Die Regler</h3>
+  <table>
+    <tr><th>Bereich</th><th>Wofür</th></tr>
+    <tr><td><b>✦ Auto</b></td><td>Schlägt Belichtung, Ton und Weißabgleich vor (<kbd>Strg</kbd>+<kbd>U</kbd>). Danach frei anpassen.</td></tr>
+    <tr><td><b>Weißabgleich</b></td><td>Temperatur (blau ↔ gelb) und Tönung (grün ↔ magenta). Mit der <b>Pipette</b> (<kbd>W</kbd>) auf etwas Graues oder Weißes klicken.</td></tr>
+    <tr><td><b>Ton</b></td><td>Belichtung (in Blendenstufen), Kontrast, Lichter, Tiefen, Weiß und Schwarz. Der Kontrast bleibt gleich, wenn du nur die Belichtung änderst.</td></tr>
+    <tr><td><b>Präsenz</b></td><td>Klarheit (Mitteltonkontrast), Dunst (positiv = klarer, negativ = mehr Stimmung), Dynamik (schonende Sättigung), Sättigung, Schwarzweiß.</td></tr>
+    <tr><td><b>Rauschen</b></td><td>Rauschreduzierung – siehe <a href="#rauschen">Rauschen &amp; Schärfen</a>.</td></tr>
+    <tr><td><b>Gradationskurve</b></td><td>Kurve für RGB oder Rot/Grün/Blau einzeln, mit Vorlagen. Punkte ziehen, Doppelklick entfernt einen Punkt.</td></tr>
+    <tr><td><b>Farbmischer (HSL)</b></td><td>Farbton, Sättigung und Helligkeit für acht Farbbereiche getrennt.</td></tr>
+    <tr><td><b>Objektivkorrektur</b></td><td>Verzeichnung, Vignettierung und Farbsäume mit den Daten, die die Kamera in die RAW-Datei schreibt.</td></tr>
+    <tr><td><b>Details</b></td><td>Schärfen (Betrag, Radius).</td></tr>
+    <tr><td><b>Effekte</b></td><td>Vignettierung (dunkle oder helle Bildecken).</td></tr>
+  </table>
+  <p><b>Clipping-Anzeige</b> (<kbd>J</kbd> oder Klick auf die Ecken des Histogramms): rot = ausgefressene Lichter, blau = abgesoffene Tiefen.</p>
+  <p><b>Vorgaben</b> (links): Klick wendet eine Vorgabe an. „Aktuelle Einstellungen speichern…“ legt eine eigene Vorgabe an.</p>
+</section>
+
+<section id="rauschen">
+  <h2>Rauschen &amp; Schärfen</h2>
+  <figure class="small"><img src="img/noise.png" alt="Bereich Rauschen"><figcaption>„Automatisch“ stellt die Rauschreduzierung passend zur ISO-Zahl ein.</figcaption></figure>
+  <ul>
+    <li><b>✦ Automatisch</b> liest die ISO-Zahl aus dem Foto und schlägt passende Werte vor – bei ISO 100–400 fast nichts, ab ISO 3200 deutlich mehr. Bei JPEGs aus der Kamera wirkt der Vorschlag schwächer, weil die Kamera dort schon entrauscht hat.</li>
+    <li><b>Luminanz</b> glättet das körnige Helligkeitsrauschen. Über 50 packt der Regler kräftiger zu – gut für sehr hohe ISO.</li>
+    <li><b>Details erhalten</b>: höher = feine Strukturen bleiben eher erhalten, aber es bleibt mehr Rauschen.</li>
+    <li><b>Farbe</b> entfernt bunte Farbflecken im Rauschen. Für RAW-Dateien ist ein kleiner Wert schon voreingestellt.</li>
+  </ul>
+  <div class="tip">Rauschen und Schärfe beurteilst du am besten bei 100&nbsp;% (<kbd>Z</kbd>). Die Vorgabe „Hohe ISO“ ist ein guter Startpunkt.</div>
+</section>
+
+<section id="masken">
+  <h2>Masken – Bereiche gezielt bearbeiten</h2>
+  <figure><img src="img/masks.jpg" alt="Pinselmaske mit ovaler Pinselspitze"><figcaption>Pinselmaske: rot = bemalter Bereich. Die ovale Pinselspitze zeigt Größe, Weichheit und Winkel direkt am Mauszeiger.</figcaption></figure>
+  <p>Knopf „Masken“ oder <kbd>M</kbd>. Jede Maske hat eigene Regler für Belichtung, Kontrast, Lichter, Tiefen, Temperatur, Tönung, Klarheit und Sättigung.</p>
+  <table>
+    <tr><th>Maske</th><th>So geht’s</th></tr>
+    <tr><td><b>Pinsel</b> (<kbd>B</kbd>)</td><td>Im Bild malen. <kbd>Alt</kbd> gedrückt = radieren, <kbd>[</kbd> / <kbd>]</kbd> = kleiner/größer. Regler: Größe, Weiche, Deckkraft, <b>Rundheit</b> (100 = Kreis, kleiner = Oval) und <b>Winkel</b> (Drehung des Ovals).</td></tr>
+    <tr><td><b>Verlauf</b></td><td>Linie ziehen – z.&nbsp;B. um einen Himmel abzudunkeln.</td></tr>
+    <tr><td><b>Radial</b></td><td>Ellipse aufziehen, „Weiche Kante“ bestimmt den Übergang.</td></tr>
+    <tr><td><b>✦ Motiv</b></td><td>Einen <b>Rahmen</b> um das gewünschte Objekt ziehen – die KI sucht nur darin. <kbd>Enter</kbd> oder Doppelklick nimmt das ganze Bild, <kbd>Esc</kbd> bricht ab. Den Rahmen kannst du später verschieben oder an den Ecken ziehen, dann wird neu erkannt.</td></tr>
+    <tr><td><b>✦ Himmel</b></td><td>Erkennt den Himmel automatisch, optional ebenfalls mit Rahmen.</td></tr>
+  </table>
+  <ul>
+    <li>„Umkehren“ wirkt auf alles außerhalb der Maske. „Maske zeigen“ (<kbd>O</kbd>) blendet den Bereich rot ein.</li>
+    <li>Die KI läuft komplett auf deinem Rechner – <b>keine Fotos gehen ins Internet</b>. Für „Motiv“ wird beim ersten Mal einmalig ein KI-Modell (ca. 170&nbsp;MB) geladen.</li>
+    <li>Nicht perfekt erkannt? Mit dem Pinsel (Radieren) nachbessern.</li>
+  </ul>
+</section>
+
+<section id="retusche">
+  <h2>Retusche – Flecken entfernen</h2>
+  <p>Knopf „Retusche“ oder <kbd>Q</kbd>. Auf einen Sensorfleck oder eine kleine Störung klicken: Lucerna erkennt Mitte und Größe, sucht eine passende Quelle und gleicht die Helligkeit an.</p>
+  <ul>
+    <li>Die Quelle (gestrichelter Kreis) lässt sich per Ziehen verschieben.</li>
+    <li><kbd>[</kbd> / <kbd>]</kbd> ändern die Größe, <kbd>Entf</kbd> löscht den gewählten Fleck.</li>
+  </ul>
+</section>
+
+<section id="zuschneiden">
+  <h2>Zuschneiden &amp; Ausrichten</h2>
+  <figure><img src="img/crop.jpg" alt="Zuschneiden mit Seitenverhältnis 16:10"><figcaption>Zuschneiden mit festem Seitenverhältnis 16:10.</figcaption></figure>
+  <ul>
+    <li>Knopf „Zuschneiden“ oder <kbd>R</kbd>. Rahmen an Ecken und Kanten ziehen, innen verschieben. <kbd>Enter</kbd> oder <kbd>Esc</kbd> beendet.</li>
+    <li><b>Seitenverhältnisse</b>: Frei, Original, 1:1, 3:2, 4:3, 16:9, <b>16:10</b> (Tablets, MacBook), <b>19,5:9</b> (aktuelle Smartphones) und 5:4. „⇄ Hoch/Quer“ dreht den Rahmen ins Hochformat – z.&nbsp;B. 9:19,5 für einen Handy-Sperrbildschirm.</li>
+    <li><b>Ausrichten</b>: Regler „Winkel“ oder außerhalb des Rahmens ziehen. Die Ränder werden automatisch so beschnitten, dass keine leeren Ecken entstehen.</li>
+    <li>90° drehen und spiegeln mit den Knöpfen darunter.</li>
+  </ul>
+</section>
+
+<section id="vergleich">
+  <h2>Vergleich</h2>
+  <figure><img src="img/compare.jpg" alt="Vergleichsansicht mit zwei Fotos"><figcaption>Zwei bis vier Fotos nebeneinander – Zoom und Verschieben laufen in allen Feldern gleichzeitig.</figcaption></figure>
+  <ul>
+    <li>2–4 Fotos markieren (oder eine Serie wählen) und <kbd>C</kbd> drücken.</li>
+    <li>Sterne und Markierung gelten für das orange umrandete Feld. Pfeiltasten wechseln es, <kbd>Enter</kbd> öffnet es im Entwickeln-Modul, <kbd>Esc</kbd> führt zurück.</li>
+    <li>Rechtsklick → „Dieses auswählen, andere ablehnen“ – praktisch beim Aussortieren von Serien.</li>
+  </ul>
+</section>
+
+<section id="export">
+  <h2>Exportieren &amp; Speichern als</h2>
+  <figure class="small"><img src="img/export.png" alt="Export-Dialog"><figcaption>Der Export-Dialog: Speicherort, Dateiname, Format und Größe.</figcaption></figure>
+  <h3>Exportieren (<kbd>Strg</kbd>+<kbd>E</kbd>)</h3>
+  <ul>
+    <li>Speicherort: Unterordner (Standard „Export“), neben dem Original oder ein anderer Ordner.</li>
+    <li>Formate: JPEG, TIFF 16 Bit, PNG 8/16 Bit, WebP, AVIF – immer mit sRGB-Profil und auf Wunsch mit Aufnahmedaten (EXIF).</li>
+    <li>Größe: Original, lange Seite, kurze Seite oder Megapixel – beim Verkleinern wird leicht nachgeschärft.</li>
+    <li>Eigene <b>Export-Vorlagen</b> („Als Vorlage…“) erscheinen in der Bibliothek unter „Schnellexport“.</li>
+  </ul>
+  <h3>Speichern als (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd>)</h3>
+  <p>Fotos direkt in ein anderes Format umwandeln – PNG, JPEG, WebP, TIFF oder AVIF, auch mehrere auf einmal. Wahlweise mit Bearbeitungen oder das Original unverändert umgewandelt. Der Name bleibt gleich, nur die Endung ändert sich, Originale werden nie überschrieben.</p>
+</section>
+
+<section id="zusammenfuehren">
+  <h2>Fokus-Stacking &amp; HDR</h2>
+  <figure class="small"><img src="img/merge.png" alt="Dialog Zusammenführen"><figcaption>Fotos markieren → Rechtsklick → „Zusammenführen“ oder Menü Datei → Zusammenführen.</figcaption></figure>
+  <h3>Fokus-Stacking</h3>
+  <p>Mehrere Aufnahmen derselben Szene mit <b>unterschiedlicher Schärfeebene</b> – typisch bei Makros oder Landschaften von ganz vorn bis hinten – werden zu einem durchgehend scharfen Bild verrechnet.</p>
+  <ul>
+    <li>Fotografieren: Stativ, gleiche Belichtung, nur den Fokus Schritt für Schritt verschieben (oder Fokus-Bracketing der Kamera).</li>
+    <li>Kleine Verschiebungen und die Größenänderung beim Fokussieren („Fokusatmung“) gleicht Lucerna automatisch aus.</li>
+    <li>Für jede Stelle im Bild nimmt Lucerna das schärfste Foto und blendet weich über.</li>
+  </ul>
+  <h3>HDR</h3>
+  <p>Eine <b>Belichtungsreihe</b> (z.&nbsp;B. −2, 0, +2 EV) wird zu einem Bild mit Zeichnung in hellen und dunklen Bereichen zusammengeführt.</p>
+  <ul>
+    <li>Am besten vom Stativ. Leichte Verschiebungen werden ausgeglichen.</li>
+    <li>Bewegte Motive (Wolken, Blätter, Personen) können doppelte Konturen zeigen.</li>
+    <li>Das Ergebnis ist bewusst etwas flach – mit Lichter, Tiefen, Kontrast und Klarheit holst du danach das Beste heraus.</li>
+  </ul>
+  <h3>Ergebnis</h3>
+  <ul>
+    <li>Eine neue <b>16-Bit-TIFF</b> neben dem Referenzfoto: „…-Fokus.tif“ bzw. „…-HDR.tif“. Sie lässt sich wie jedes andere Foto weiter entwickeln.</li>
+    <li>Bei Sony-RAWs ist die Objektivkorrektur schon eingerechnet.</li>
+    <li>Volle Auflösung braucht bei 61 Megapixeln etwa 3–5&nbsp;GB Arbeitsspeicher und rund 10–20 Sekunden pro Foto. „Halbe Auflösung“ ist deutlich schneller.</li>
+    <li>Ein einzelnes Foto einer zugeklappten Serie steht für die ganze Serie – so lässt sich eine Fokus- oder Belichtungsreihe mit einem Klick zusammenführen.</li>
+  </ul>
+</section>
+
+<section id="aussortieren">
+  <h2>Aussortieren</h2>
+  <p><kbd>Entf</kbd> (Mac: <kbd>⌘</kbd>+<kbd>⌫</kbd>) bzw. „Abgelehnte aussortieren…“ verschiebt Fotos in den Unterordner <b>„Aussortiert“</b>. Es wird nichts gelöscht, und „Rückgängig“ holt sie zurück. Endgültig löschen kannst du den Ordner später selbst.</p>
+</section>
+
+<section id="menue">
+  <h2>Menüband &amp; Rechtsklick</h2>
+  <p>Alle Befehle findest du im <b>Menüband</b> oben (auf dem Mac in der Menüleiste):</p>
+  <table>
+    <tr><td><b>Datei</b></td><td>Ordner öffnen, Pfad eingeben, Importieren, Exportieren, Speichern als, Zusammenführen, Einstellungen</td></tr>
+    <tr><td><b>Bearbeiten</b></td><td>Rückgängig/Wiederholen, Einstellungen kopieren/einfügen, Bearbeitung zurücksetzen</td></tr>
+    <tr><td><b>Foto</b></td><td>Bewertung, Markierung, Auto, Rauschen automatisch, Zuschneiden, Masken, Retusche, Pipette, Drehen, Aussortieren</td></tr>
+    <tr><td><b>Ansicht</b></td><td>Bibliothek/Entwickeln/Vergleich, Vorher/Nachher, Zoom, Clipping, Serien stapeln, Vollbild</td></tr>
+    <tr><td><b>Hilfe</b></td><td>Diese Anleitung (<kbd>F1</kbd>), Tastenkürzel, Über Lucerna</td></tr>
+  </table>
+  <figure class="small"><img src="img/menu.png" alt="Rechtsklick-Menü in der Bibliothek"><figcaption>Rechtsklick auf ein Foto in der Bibliothek.</figcaption></figure>
+  <p>Fast überall gibt es außerdem ein <b>Rechtsklick-Menü</b> mit den passenden Befehlen – auf Fotos, im Bild, auf Masken, Flecken, Vorgaben, im Verlauf und im Vergleich.</p>
+</section>
+
+<section id="tasten">
+  <h2>Tastenkürzel</h2>
+  <p class="note">Auf dem Mac statt <kbd>Strg</kbd> die Taste <kbd>⌘</kbd>.</p>
+  <div class="cols">
+  <table class="keys">
+    <tr><th colspan="2">Überall</th></tr>
+    <tr><td><kbd>G</kbd> / <kbd>D</kbd> / <kbd>C</kbd></td><td>Bibliothek / Entwickeln / Vergleich</td></tr>
+    <tr><td><kbd>0</kbd> – <kbd>5</kbd></td><td>Sterne vergeben</td></tr>
+    <tr><td><kbd>P</kbd> / <kbd>X</kbd> / <kbd>U</kbd></td><td>auswählen / ablehnen / Markierung aufheben</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>vorheriges / nächstes Foto</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>O</kbd></td><td>Ordner öffnen</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>I</kbd></td><td>Importieren</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>E</kbd></td><td>Exportieren</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd></td><td>Speichern als</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>Einstellungen kopieren / einfügen</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Anleitung</td></tr>
+    <tr><th colspan="2">Bibliothek</th></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>A</kbd></td><td>alle Fotos markieren</td></tr>
+    <tr><td><kbd>S</kbd></td><td>Serie auf-/zuklappen</td></tr>
+    <tr><td><kbd>Entf</kbd></td><td>markierte Fotos aussortieren</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>im Entwickeln öffnen</td></tr>
+  </table>
+  <table class="keys">
+    <tr><th colspan="2">Entwickeln</th></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>U</kbd></td><td>Auto</td></tr>
+    <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Rückgängig / Wiederholen</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Zuschneiden &amp; Ausrichten</td></tr>
+    <tr><td><kbd>M</kbd> / <kbd>B</kbd></td><td>Masken / neue Pinselmaske</td></tr>
+    <tr><td><kbd>O</kbd></td><td>Maske rot einblenden</td></tr>
+    <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Pinsel bzw. Fleck kleiner / größer</td></tr>
+    <tr><td><kbd>Alt</kbd> + malen</td><td>radieren</td></tr>
+    <tr><td><kbd>Q</kbd></td><td>Retusche</td></tr>
+    <tr><td><kbd>W</kbd></td><td>Weißabgleich-Pipette</td></tr>
+    <tr><td><kbd>J</kbd></td><td>Clipping-Anzeige</td></tr>
+    <tr><td><kbd>Z</kbd></td><td>Einpassen / 100 %</td></tr>
+    <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>hinein- / herauszoomen</td></tr>
+    <tr><td><kbd>\</kbd> (gedrückt)</td><td>Vorher-Ansicht</td></tr>
+    <tr><td><kbd>Entf</kbd></td><td>gewählte Maske / gewählten Fleck löschen</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Werkzeug beenden / Einpassen</td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="fragen">
+  <h2>Fragen &amp; Antworten</h2>
+  <dl>
+    <dt>Warum sehen die Farben anders aus als in anderen Programmen?</dt>
+    <dd>Jedes Programm rechnet RAW-Dateien etwas anders um. Lucerna nutzt die Farbumrechnung von LibRaw, keine herstellereigenen Kameraprofile. Mit Weißabgleich, Farbmischer und Vorgaben lässt sich der Look anpassen – und als eigene Vorgabe speichern.</dd>
+    <dt>RAW-Dateien zeigen nur eine kleine Vorschau oder eine Fehlermeldung.</dt>
+    <dd>Dann fehlt der RAW-Entwickler LibRaw. In den Einstellungen (Zahnrad oben rechts) siehst du, ob er gefunden wurde, und kannst <code>dcraw_emu</code> von Hand auswählen.</dd>
+    <dt>Wo liegen meine Bearbeitungen?</dt>
+    <dd>Neben jedem Foto als <code>*.lucerna.json</code>. Vorgaben, Einstellungen, der Vorschau-Speicher und das KI-Modell liegen unter Windows in <code>%APPDATA%\Lucerna</code>, auf dem Mac in <code>~/Library/Application Support/Lucerna</code>.</dd>
+    <dt>Gehen meine Fotos ins Internet?</dt>
+    <dd>Nein. Alles wird auf deinem Rechner berechnet. Einzige Verbindung: der einmalige Download des KI-Modells für „Motiv“.</dd>
+    <dt>Das erste Hineinzoomen oder der Export dauert ein paar Sekunden.</dt>
+    <dd>Dabei wird die RAW-Datei in voller Auflösung (61 Megapixel) entwickelt. Danach geht es schneller.</dd>
+    <dt>Bearbeitungen aus „Lumen“ (bis Version 1.7)?</dt>
+    <dd>Werden weiter gelesen und beim nächsten Speichern automatisch in <code>*.lucerna.json</code> umbenannt.</dd>
+  </dl>
+  <p class="foot">Lucerna © 2026 Daniel Grüssing · freie Software unter der GPL-3.0 · Quellcode: <a href="https://github.com/Pagadia/lucerna" target="_blank">github.com/Pagadia/lucerna</a></p>
+</section>
+
+</main>
+<script src="help.js"></script>
+</body>
+</html>

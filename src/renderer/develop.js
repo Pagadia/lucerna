@@ -8,12 +8,12 @@ const Dev = (() => {
     beforeCanvas: document.createElement('canvas'), beforeValid: false, before: false,
     showDraft: false, dragging: false, rendering: false, pending: false,
     cropMode: false, zoom: null, saveTimer: null, dirtySave: false, token: 0, vt: null, lastHist: null, edited0: false,
-    maskMode: false, selMask: null, showOverlay: true, overlay: null, brush: { size: 0.06, feather: 0.5, flow: 1, erase: false }, quick: null, lens: null,
+    maskMode: false, selMask: null, showOverlay: true, overlay: null, brush: { size: 0.06, feather: 0.5, flow: 1, erase: false, round: 1, angle: 0 }, quick: null, lens: null,
     view: { z: 1, px: 0, py: 0 }, detail: null, detailStale: true,
     showClip: false, clip: null, clipSrc: null, wbPick: false, curveCh: 'rgb', hslTab: 'sat',
     imgBase: null, spotKey: null, spotMode: false, selSpot: -1, spotSize: 0.016
   };
-  const ASPECTS = [['frei', 'Frei'], ['original', 'Original'], ['1:1', '1:1'], ['3:2', '3:2'], ['4:3', '4:3'], ['16:9', '16:9'], ['5:4', '5:4']];
+  const ASPECTS = [['frei', 'Frei'], ['original', 'Original'], ['1:1', '1:1'], ['3:2', '3:2'], ['4:3', '4:3'], ['16:9', '16:9'], ['16:10', '16:10'], ['19.5:9', '19,5:9'], ['5:4', '5:4']];
 
   // ---------------------------------------------------------- Worker-Pool
   const N = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
@@ -419,6 +419,13 @@ const Dev = (() => {
     $('#histoInfo').innerHTML = `<span>${esc(fmtExposure(m))}</span><span>${S.img ? S.img.fullW + ' × ' + S.img.fullH : ''}</span>`;
   }
 
+  function runNoiseAuto() {
+    if (!S.img) return;
+    const m = S.img.meta || {};
+    if (!m.iso) { toast('Keine ISO-Angabe in der Datei – bitte von Hand einstellen'); return; }
+    Object.assign(S.s, P.noiseForIso(m.iso, S.img.isRaw));
+    syncPanels(); commit('Rauschen automatisch (ISO ' + m.iso + ')'); scheduleRender();
+  }
   function showMsg(html, kind) { const m = $('#stageMsg'); m.innerHTML = html; m.className = 'stage-msg' + (kind ? ' ' + kind : ''); }
   function hideMsg() { $('#stageMsg').classList.add('hidden'); }
 
@@ -443,6 +450,12 @@ const Dev = (() => {
       { k: 'saturation', label: 'Sättigung', min: -100, max: 100, cls: 'sat' },
       { k: 'bw', label: 'Schwarzweiß', type: 'check' }
     ] },
+    { id: 'noise', title: 'Rauschen', items: [
+      { type: 'nrauto' },
+      { k: 'nrLuma', label: 'Luminanz', min: 0, max: 100 },
+      { k: 'nrDetail', label: 'Details erhalten', min: 0, max: 100 },
+      { k: 'nrColor', label: 'Farbe', min: 0, max: 100 }
+    ] },
     { id: 'curve', title: 'Gradationskurve', custom: true },
     { id: 'hsl', title: 'Farbmischer (HSL)', custom: true },
     { id: 'masks', title: 'Masken', custom: true },
@@ -453,10 +466,6 @@ const Dev = (() => {
       { grp: 'Schärfen' },
       { k: 'sharpen', label: 'Betrag', min: 0, max: 150 },
       { k: 'sharpenRadius', label: 'Radius', min: 0.5, max: 3, step: 0.1, dec: 1 },
-      { grp: 'Rauschreduzierung' },
-      { k: 'nrLuma', label: 'Luminanz', min: 0, max: 100 },
-      { k: 'nrDetail', label: 'Details erhalten', min: 0, max: 100 },
-      { k: 'nrColor', label: 'Farbe', min: 0, max: 100 }
     ] },
     { id: 'fx', title: 'Effekte', items: [
       { k: 'vignette', label: 'Vignettierung', min: -100, max: 100 }
@@ -499,6 +508,11 @@ const Dev = (() => {
       return el('div', { class: 'auto-row' },
         el('button', { class: 'auto-btn', title: 'Belichtung, Ton und Weißabgleich automatisch einstellen (Strg+U)', onclick: runAuto }, '✦ Auto'),
         el('span', { class: 'note' }, 'schlägt Werte vor – danach frei anpassen'));
+    }
+    if (it.type === 'nrauto') {
+      return el('div', { class: 'auto-row' },
+        el('button', { class: 'auto-btn', title: 'Rauschreduzierung passend zur ISO-Zahl des Fotos einstellen', onclick: runNoiseAuto }, '✦ Automatisch'),
+        el('span', { class: 'note', id: 'nrIsoNote' }, 'nach ISO-Wert'));
     }
     if (it.type === 'check') {
       const cb = el('input', { type: 'checkbox' });
@@ -1399,7 +1413,9 @@ const Dev = (() => {
         maskUI.erase = el('button', { onclick: () => setErase(true) }, 'Radieren (Alt)')),
       buildItem({ key: 'b.size', label: 'Größe', min: 0.5, max: 30, step: 0.5, dec: 1, get: () => S.brush.size * 100, put: (v) => { S.brush.size = v / 100; }, def: () => 6, local: true }),
       buildItem({ key: 'b.feather', label: 'Weiche', min: 0, max: 100, get: () => S.brush.feather * 100, put: (v) => { S.brush.feather = v / 100; }, def: () => 50, local: true }),
-      buildItem({ key: 'b.flow', label: 'Deckkraft', min: 5, max: 100, get: () => S.brush.flow * 100, put: (v) => { S.brush.flow = v / 100; }, def: () => 100, local: true }));
+      buildItem({ key: 'b.flow', label: 'Deckkraft', min: 5, max: 100, get: () => S.brush.flow * 100, put: (v) => { S.brush.flow = v / 100; }, def: () => 100, local: true }),
+      buildItem({ key: 'b.round', label: 'Rundheit', min: 10, max: 100, get: () => S.brush.round * 100, put: (v) => { S.brush.round = v / 100; }, def: () => 100, local: true }),
+      buildItem({ key: 'b.angle', label: 'Winkel', min: -90, max: 90, get: () => S.brush.angle, put: (v) => { S.brush.angle = v; }, def: () => 0, local: true }));
     maskUI.radialBox = el('div', null,
       buildItem({ key: 'm.feather', label: 'Weiche Kante', min: 0, max: 100, get: () => { const m = selMask(); return m ? Math.round((m.feather == null ? 0.5 : m.feather) * 100) : 50; }, put: (v) => { const m = selMask(); if (m) { m.feather = v / 100; updateOverlay(); } }, def: () => 50 }));
     const adjItems = [
@@ -1711,8 +1727,12 @@ const Dev = (() => {
     } else if (m.type === 'brush' && brushPos) {
       const r = S.brush.size / 2 * Math.max(S.img.w, S.img.h) * P.coverScale(S.vt.W, S.vt.H, S.s.geom.angle) * S.vt.scale;
       ctx.strokeStyle = S.brush.erase ? 'rgba(255,120,120,.95)' : 'rgba(255,255,255,.95)';
-      ctx.beginPath(); ctx.arc(brushPos[0], brushPos[1], r, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([3 * d, 3 * d]); ctx.beginPath(); ctx.arc(brushPos[0], brushPos[1], r * (1 - S.brush.feather), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      // Winkel der Pinselspitze vom Bild auf den Bildschirm übertragen (Drehung/Spiegelung)
+      const c0 = screen2src(brushPos[0], brushPos[1]), a = S.brush.angle * Math.PI / 180, e = 0.01;
+      const p0 = src2screen(c0[0], c0[1]), p1 = src2screen(c0[0] + Math.cos(a) * e / S.img.w * S.img.h, c0[1] + Math.sin(a) * e);
+      const sa = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), rr = Math.max(0.1, S.brush.round);
+      ctx.beginPath(); ctx.ellipse(brushPos[0], brushPos[1], r, r * rr, sa, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([3 * d, 3 * d]); ctx.beginPath(); ctx.ellipse(brushPos[0], brushPos[1], r * (1 - S.brush.feather), r * rr * (1 - S.brush.feather), sa, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
   }
@@ -1727,7 +1747,9 @@ const Dev = (() => {
       if (type === 'hover' || type === 'move') { brushPos = [sx, sy]; }
       if (type === 'down') {
         const erase = S.brush.erase || e.altKey;
-        mdrag = { kind: 'stroke', stroke: { pts: [u, v], size: S.brush.size, feather: S.brush.feather, flow: S.brush.flow, erase } };
+        const st0 = { pts: [u, v], size: S.brush.size, feather: S.brush.feather, flow: S.brush.flow, erase };
+        if (S.brush.round < 1) { st0.round = S.brush.round; st0.angle = S.brush.angle; }
+        mdrag = { kind: 'stroke', stroke: st0 };
         m.strokes = [...(m.strokes || []), mdrag.stroke];
         updateOverlay(); drawView(); return true;
       }
@@ -1996,8 +2018,33 @@ const Dev = (() => {
     window.addEventListener('beforeunload', () => { save(); });
   }
 
+  // Befehle aus dem Menüband
+  function command(cmd) {
+    if (!S.img && !['undo', 'redo'].includes(cmd)) { toast('Bitte zuerst ein Foto im Entwickeln-Modul öffnen.'); return; }
+    const c = canvas();
+    switch (cmd) {
+      case 'undo': gotoHistory(S.hIdx - 1); break;
+      case 'redo': gotoHistory(S.hIdx + 1); break;
+      case 'auto': runAuto(); break;
+      case 'noiseAuto': runNoiseAuto(); break;
+      case 'crop': setCropMode(!S.cropMode); break;
+      case 'masks': setMaskMode(!S.maskMode); break;
+      case 'spots': setSpotMode(!S.spotMode); break;
+      case 'wb': setWbPick(!S.wbPick); break;
+      case 'rotL': rotate(-90); break;
+      case 'rotR': rotate(90); break;
+      case 'flip': flipH(); break;
+      case 'before': setBefore(!S.before); break;
+      case 'zoom100': toggleZoom(); break;
+      case 'zoomIn': zoomAt(c.width / 2, c.height / 2, S.view.z * 1.4); break;
+      case 'zoomOut': zoomAt(c.width / 2, c.height / 2, S.view.z / 1.4); break;
+      case 'clip': toggleClip(); break;
+      case 'copy': copySettings(S.s, S.img.isRaw); break;
+      case 'paste': pasteCurrent(); break;
+    }
+  }
   return {
-    init, open, close, flush, renderFilmstrip, refreshFilm, updateTitle, renderPresets, setBefore, onKey, replaceSettings,
+    init, open, close, flush, renderFilmstrip, refreshFilm, updateTitle, renderPresets, setBefore, onKey, replaceSettings, command,
     currentSettings: () => (S.s ? clone(S.s) : undefined), _S: S
   };
 })();

@@ -1,5 +1,5 @@
-﻿Lucerna 1.7.1 – schlanke Fotoentwicklung für RAW und JPEG
-=========================================================
+﻿Lucerna 1.8 – schlanke Fotoentwicklung für RAW und JPEG
+=======================================================
 
 Lucerna ist ein eigenes Programm zum Sichten und Entwickeln von Fotos, vor allem
 von RAW-Dateien (ARW) der Sony A7R V. Bewusst schlank: ohne
@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.7.1.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.8.0.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,30 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 1.8
+----------
+- Menüband oben (Datei, Bearbeiten, Foto, Ansicht, Hilfe) – auf dem Mac in der
+  Menüleiste. Alle Befehle sind dort zu finden, mit den Tastenkürzeln daneben.
+- Anleitung mit Bildern: Hilfe > Anleitung oder F1. Öffnet sich in einem
+  eigenen Fenster, mit Suche. Dazu Hilfe > Tastenkürzel und „Über Lucerna“.
+- Fokus-Stacking und HDR: mehrere Fotos markieren > Rechtsklick >
+  „Zusammenführen“ (oder Datei > Zusammenführen). Fotos werden automatisch
+  ausgerichtet (Verschiebung und Fokusatmung). Ergebnis ist eine neue
+  16-Bit-TIFF neben dem Foto („…-Fokus.tif“ / „…-HDR.tif“). Ein Foto einer
+  zugeklappten Serie steht für die ganze Serie. Option „Halbe Auflösung“ für
+  schnellere Ergebnisse.
+- Eigener Bereich „Rauschen“ (direkt unter den Grundeinstellungen) mit Knopf
+  „Automatisch“: stellt die Rauschreduzierung passend zur ISO-Zahl ein.
+  Hohe Reglerwerte (über 50) wirken jetzt kräftiger.
+- Kontrast bleibt beim Ändern der Belichtung gleich (der Kontrast dreht sich
+  jetzt um die mittlere Bildhelligkeit statt um einen festen Wert).
+- Ovale Pinselspitze: neue Regler „Rundheit“ und „Winkel“ bei Pinselmasken.
+  Die Vorschau am Mauszeiger zeigt das Oval.
+- Zuschneiden: neue Seitenverhältnisse 16:10 (Tablet, MacBook) und
+  19,5:9 (Smartphone), mit „Hoch/Quer“ auch im Hochformat.
+- Neues Programm-Symbol: Kamera mit Fotos.
 
 
 NEU IN 1.7.1
@@ -160,6 +184,7 @@ BEDIENUNG
 ---------
 Bibliothek: Ordner links öffnen, Fotos im Raster ansehen, filtern, bewerten.
             Doppelklick öffnet ein Foto im Entwickeln-Modul.
+Menüband:   Datei, Bearbeiten, Foto, Ansicht, Hilfe (Anleitung mit Bildern: F1).
 Entwickeln: Regler rechts, Vorgaben und Verlauf links, Filmstreifen unten.
             Doppelklick auf einen Reglernamen setzt ihn zurück.
             Mausrad = zoomen am Mauszeiger, Klick ins Bild = Einpassen/100 %,
@@ -193,6 +218,7 @@ Tastenkürzel
   Strg+A           alle Fotos markieren (Bibliothek)
   Strg+E           Exportieren
   Strg+O           Ordner öffnen
+  F1               Anleitung
   F12              Entwicklerwerkzeuge (bei Problemen)
 
 
@@ -214,6 +240,9 @@ GRENZEN DIESER VERSION
   (Radieren) lässt sich nachbessern – oder eine neue Pinselmaske ergänzen.
 - Das erste Hineinzoomen in Details bzw. der Export einer 61-MP-RAW dauert einige
   Sekunden, weil die Datei in voller Auflösung entwickelt wird.
+- Fokus-Stacking/HDR: bewegte Motive (Wolken, Blätter) können Doppelkonturen
+  zeigen; Drehungen zwischen den Fotos werden nicht ausgeglichen (Stativ!).
+  Volle Auflösung braucht bei 61 MP etwa 3–5 GB Arbeitsspeicher.
 
 
 MAC
@@ -223,7 +252,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.7.1-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.8.0-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:
@@ -235,7 +264,9 @@ Kürzel: statt Strg die Taste ⌘ (Cmd); Entf = ⌘+Rückschritt.
 
 LIZENZEN
 --------
-Lucerna © 2026 Daniel Grüssing. Alle Rechte vorbehalten.
+Lucerna © 2026 Daniel Grüssing, veröffentlicht unter der GNU General Public
+License v3.0 (GPL-3.0, siehe LICENSE). Der Name „Lucerna“ und das Logo sind
+nicht Teil der Lizenz.
 Verwendet LibRaw (LGPL 2.1 / CDDL 1.0, https://www.libraw.org) als separates
 Programm, sharp/libvips (Apache 2.0 / LGPL 3.0), ONNX Runtime (MIT) und das
 Modell U²-Net (Apache 2.0, Qin et al.).

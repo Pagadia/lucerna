@@ -41,7 +41,7 @@ function createWindow() {
     width: 1500, height: 950, minWidth: 1100, minHeight: 680,
     backgroundColor: '#161616', title: 'Lucerna', show: false,
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
@@ -60,17 +60,113 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://lucerna/')) e.preventDefault(); });
 }
 
+// ------------------------------------------------------------ Menüband
+// Die Tastenkürzel verarbeitet die Oberfläche selbst; im Menü werden sie nur angezeigt
+// (registerAccelerator: false), damit sich nichts doppelt auslöst.
+function send(cmd) { const w = win && !win.isDestroyed() ? win : BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('lucerna-event', 'menu', cmd); }
+const MAC = process.platform === 'darwin';
+function item(label, cmd, key, extra) {
+  const o = { label, click: () => send(cmd) };
+  if (key) {
+    const plain = !/(Cmd|Ctrl|CmdOrCtrl|Alt|Shift)\+/.test(key);
+    if (MAC && plain) o.label = label + '   ' + (key === 'Plus' ? '+' : key === 'Delete' ? '⌫' : key); // macOS: einfache Tasten nur anzeigen
+    else if (MAC) o.accelerator = key; // macOS: Befehlstaste über das Menü
+    else { o.accelerator = key; o.registerAccelerator = false; } // Windows: Oberfläche verarbeitet die Taste selbst
+  }
+  return Object.assign(o, extra || {});
+}
+const SEP = { type: 'separator' };
+function buildMenu() {
+  const mac = process.platform === 'darwin';
+  const datei = [
+    item('Ordner öffnen…', 'open', 'CmdOrCtrl+O'),
+    item('Pfad eingeben…', 'path'),
+    item('Fotos importieren…', 'import', 'CmdOrCtrl+I'),
+    SEP,
+    item('Exportieren…', 'export', 'CmdOrCtrl+E'),
+    item('Speichern als…', 'saveAs', 'CmdOrCtrl+Shift+S'),
+    { label: 'Zusammenführen', submenu: [item('Fokus-Stacking…', 'merge:focus'), item('HDR…', 'merge:hdr')] },
+    ...(mac ? [] : [SEP, item('Einstellungen…', 'settings'), SEP, { role: 'quit', label: 'Beenden', accelerator: 'Alt+F4' }])
+  ];
+  const bearbeiten = [
+    item('Rückgängig', 'undo', 'CmdOrCtrl+Z'),
+    item('Wiederholen', 'redo', mac ? 'Cmd+Shift+Z' : 'Ctrl+Y'),
+    SEP,
+    { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' },
+    item('Alles auswählen', 'selectAll', 'CmdOrCtrl+A'),
+    SEP,
+    item('Einstellungen kopieren', 'copySettings', 'CmdOrCtrl+Shift+C'),
+    item('Einstellungen einfügen', 'pasteSettings', 'CmdOrCtrl+Shift+V'),
+    item('Bearbeitung zurücksetzen', 'resetEdits')
+  ];
+  const foto = [
+    { label: 'Bewertung', submenu: [0, 1, 2, 3, 4, 5].map((n) => item(n ? '★'.repeat(n) : 'Keine Sterne', 'rating:' + n, String(n))) },
+    { label: 'Markierung', submenu: [item('Ausgewählt', 'flag:1', 'P'), item('Abgelehnt', 'flag:-1', 'X'), item('Ohne Markierung', 'flag:0', 'U')] },
+    SEP,
+    item('Automatisch einstellen', 'auto', 'CmdOrCtrl+U'),
+    item('Rauschen automatisch (nach ISO)', 'noiseAuto'),
+    SEP,
+    item('Zuschneiden & Ausrichten', 'crop', 'R'),
+    item('Masken', 'masks', 'M'),
+    item('Retusche', 'spots', 'Q'),
+    item('Weißabgleich-Pipette', 'wb', 'W'),
+    SEP,
+    item('90° nach links drehen', 'rotL'),
+    item('90° nach rechts drehen', 'rotR'),
+    item('Horizontal spiegeln', 'flip'),
+    SEP,
+    item('Aussortieren…', 'cleanup', 'Delete')
+  ];
+  const ansicht = [
+    item('Bibliothek', 'module:library', 'G'),
+    item('Entwickeln', 'module:develop', 'D'),
+    item('Vergleich', 'compare', 'C'),
+    SEP,
+    item('Vorher / Nachher', 'before', '\\'),
+    item('Einpassen / 100 %', 'zoom100', 'Z'),
+    item('Vergrößern', 'zoomIn', 'Plus'),
+    item('Verkleinern', 'zoomOut', '-'),
+    item('Clipping anzeigen', 'clip', 'J'),
+    SEP,
+    item('Serien stapeln', 'stack'),
+    SEP,
+    { role: 'togglefullscreen', label: 'Vollbild' }
+  ];
+  const hilfe = [
+    { label: 'Anleitung', accelerator: 'F1', click: () => openHelp('') },
+    { label: 'Tastenkürzel', click: () => openHelp('tasten') },
+    ...(mac ? [] : [SEP, item('Über Lucerna', 'about')])
+  ];
+  const tpl = [];
+  if (mac) tpl.push({ label: 'Lucerna', submenu: [item('Über Lucerna', 'about'), SEP, item('Einstellungen…', 'settings', 'Cmd+,'), SEP, { role: 'hide', label: 'Lucerna ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, SEP, { role: 'quit', label: 'Lucerna beenden' }] });
+  tpl.push({ label: 'Datei', submenu: datei }, { label: 'Bearbeiten', submenu: bearbeiten }, { label: 'Foto', submenu: foto }, { label: 'Ansicht', submenu: ansicht });
+  if (mac) tpl.push({ label: 'Fenster', submenu: [{ role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }] });
+  tpl.push(Object.assign({ label: 'Hilfe', submenu: hilfe }, mac ? { role: 'help' } : {}));
+  return Menu.buildFromTemplate(tpl);
+}
+
+// ------------------------------------------------------------ Hilfe-Fenster
+let helpWin = null;
+function openHelp(section) {
+  const url = 'app://lucerna/help/index.html' + (section ? '#' + section : '');
+  if (helpWin && !helpWin.isDestroyed()) { helpWin.loadURL(url); helpWin.show(); helpWin.focus(); return; }
+  helpWin = new BrowserWindow({
+    width: 1080, height: 860, minWidth: 700, minHeight: 500, title: 'Lucerna – Anleitung', backgroundColor: '#161616',
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+  });
+  helpWin.setMenuBarVisibility(false);
+  helpWin.loadURL(url);
+  helpWin.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  helpWin.webContents.on('will-navigate', (e, u) => { if (!u.startsWith('app://lucerna/help/')) e.preventDefault(); });
+  helpWin.on('closed', () => { helpWin = null; });
+}
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') {
-    // Auf dem Mac braucht es ein Menü, sonst fehlen Kopieren/Einfügen und Beenden (⌘Q)
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'Lucerna', submenu: [{ role: 'about', label: 'Über Lucerna' }, { type: 'separator' }, { role: 'hide', label: 'Lucerna ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { type: 'separator' }, { role: 'quit', label: 'Lucerna beenden' }] },
-      { label: 'Bearbeiten', submenu: [{ role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }] },
-      { label: 'Fenster', submenu: [{ role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { role: 'togglefullscreen', label: 'Vollbild' }] }
-    ]));
-  } else Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(buildMenu());
   backend = require('./src/backend/backend');
   migrateFromLumen();
   backend.init({ dataDir: app.getPath('userData'), resourcesDir: app.isPackaged ? process.resourcesPath : __dirname });
@@ -112,6 +208,8 @@ app.whenReady().then(() => {
         } catch (err) { throw wrapErr(err); }
       case 'convertImages':
         return backend.convertImages(args[0], args[1], (p) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'export-progress', p); });
+      case 'mergeImages':
+        return backend.mergeImages(args[0], args[1], (p) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'merge-progress', p); });
       case 'runImport':
         try {
           return await backend.runImport(args[0], (p) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'import-progress', p); });
@@ -125,6 +223,7 @@ app.whenReady().then(() => {
           filters: process.platform === 'win32' ? [{ name: 'Programm', extensions: ['exe'] }] : [] });
         return r.canceled ? null : r.filePaths[0];
       }
+      case 'openHelp': openHelp(args[0]); return true;
       case 'reveal': shell.showItemInFolder(args[0]); return true;
       case 'openPath': return shell.openPath(args[0]);
       default: throw new Error('Unbekannte Funktion: ' + name);

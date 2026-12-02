@@ -272,3 +272,9 @@ input[type=range]:focus::-webkit-slider-thumb { background: var(--accent2); }
 .ctx-title { padding: 4px 10px 2px 26px; font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .8px; }
 #stage.boxing #canvas { cursor: crosshair !important; }
 .stage-msg.hint { top: 14px; bottom: auto; transform: translateX(-50%); border-color: #6a5430; color: #f3d39b; font-size: 12.5px; padding: 7px 14px; }
+.about { text-align: center; }
+.about-logo { width: 72px; height: 72px; border-radius: 16px; margin: 4px auto 6px; display: block; }
+.about h3 { margin: 4px 0 2px; font-size: 20px; }
+.about details { text-align: left; margin: 8px 0; }
+.about summary { cursor: pointer; color: var(--dim); font-size: 12.5px; }
+.note.warn { color: #f0b860; }

@@ -509,7 +509,7 @@ function modal(title, body, buttons, opts = {}) {
   return { close, root: m, foot };
 }
 
-const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen & Rauschen', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt & Drehung', masken: 'Masken' };
+const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt & Drehung', masken: 'Masken' };
 function chooseGroups(title, defaults, cb) {
   const boxes = {};
   const body = el('div', null, el('p', { class: 'note' }, 'Welche Einstellungen sollen übernommen werden?'),
@@ -523,7 +523,7 @@ function chooseGroups(title, defaults, cb) {
   ], { enter: (close) => { close(); cb(Object.keys(boxes).filter((k) => boxes[k].checked)); } });
 }
 function copySettings(settings, isRaw) {
-  chooseGroups('Einstellungen kopieren', ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'effekte', 'objektiv'], (groups) => {
+  chooseGroups('Einstellungen kopieren', ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'rauschen', 'effekte', 'objektiv'], (groups) => {
     L.clipboard = { settings: JSON.parse(JSON.stringify(P.normalize(settings, isRaw))), groups };
     toast('Einstellungen kopiert (' + groups.length + ' Bereiche)');
   });
@@ -701,7 +701,7 @@ async function openSettings() {
     el('fieldset', null, el('legend', null, 'Speicher'),
       el('p', { class: 'note' }, 'Bearbeitungen und Bewertungen liegen als kleine Datei „Name.ARW.lucerna.json“ neben jedem Foto. Die Originale werden nie verändert.'),
       el('div', { class: 'row gap', style: 'margin-bottom:8px' }, el('button', { onclick: async () => { const n = await api.clearCache(); toast(n + ' Vorschaubilder gelöscht'); L.files.forEach((f) => (f.thumbVer = 'c' + Date.now())); renderGrid(); } }, 'Vorschau-Speicher leeren'))),
-    el('p', { class: 'note' }, 'Lucerna 1.7.1 · © Daniel Grüssing · RAW mit LibRaw, Bildformate mit libvips/sharp, KI lokal mit ONNX Runtime'));
+    el('p', { class: 'note' }, 'Lucerna ' + ((L.status || {}).version || '') + ' · © Daniel Grüssing · RAW mit LibRaw, Bildformate mit libvips/sharp, KI lokal mit ONNX Runtime'));
   const dlg = modal('Einstellungen', body, [
     { label: 'Schließen', onclick: async (close) => { L.settings = await api.saveSettings({ artist: artist.value.trim(), copyright: copyright.value.trim() }); close(); } }
   ], { width: '560px', focus: false });
@@ -931,6 +931,85 @@ function saveAsSubmenu(paths) {
   return [...SAVE_FORMATS.map(([v, t]) => ({ label: t + '…', onclick: () => saveAsDialog(paths, v) })), { sep: true }, { label: 'Optionen…', onclick: () => saveAsDialog(paths) }];
 }
 
+// ------------------------------------------------------------------ Zusammenführen (Fokus-Stacking / HDR)
+// Ein einzelnes Foto einer zugeklappten Serie steht für die ganze Serie
+function mergePaths(paths) {
+  if (paths.length === 1) { const f = byPath(paths[0]); if (f && f._stack) return f._stack.members.slice(); }
+  return paths.slice();
+}
+const MERGE_INFO = {
+  focus: { title: 'Fokus-Stacking', text: 'Fotos derselben Szene mit unterschiedlicher Schärfeebene (z. B. Makro, Landschaft vorn bis hinten) werden zu einem durchgehend scharfen Bild verrechnet. Kleine Verschiebungen und die Größenänderung durch das Fokussieren gleicht Lucerna automatisch aus.', suffix: '-Fokus.tif' },
+  hdr: { title: 'HDR', text: 'Unterschiedlich belichtete Fotos derselben Szene (Belichtungsreihe) werden zu einem Bild mit Zeichnung in Lichtern und Tiefen verrechnet. Am besten vom Stativ; leichte Verschiebungen werden ausgeglichen, bewegte Motive (Wolken, Blätter, Personen) können Doppelkonturen zeigen.', suffix: '-HDR.tif' }
+};
+function mergeDialog(paths, mode) {
+  paths = (paths || []).filter(Boolean);
+  if (paths.length < 2) { toast('Bitte mindestens zwei Fotos auswählen.'); return; }
+  if (L.module === 'develop') Dev.flush();
+  const d = Object.assign({ half: false, align: true }, (L.settings.merge || {}));
+  let m = mode || 'focus';
+  const seg = el('div', { class: 'seg' });
+  const btn = (v) => { const b = el('button', { onclick: () => { m = v; sync(); } }, MERGE_INFO[v].title); b.dataset.m = v; seg.append(b); return b; };
+  const btns = [btn('focus'), btn('hdr')];
+  const info = el('p', { class: 'note', style: 'margin:6px 0 0;line-height:1.5' });
+  const half = el('input', { type: 'checkbox' }); half.checked = d.half;
+  const align = el('input', { type: 'checkbox' }); align.checked = d.align;
+  const names = paths.map((p) => (byPath(p) || { name: p.split(/[\\/]/).pop() }).name);
+  const out = el('p', { class: 'note', style: 'margin:4px 0 0' });
+  const sync = () => {
+    btns.forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    info.textContent = MERGE_INFO[m].text;
+    out.textContent = 'Ergebnis: neue 16-Bit-TIFF neben dem ' + (m === 'hdr' ? 'mittel belichteten' : 'mittleren') + ' Foto („…' + MERGE_INFO[m].suffix + '“). Die Originale bleiben unverändert.';
+  };
+  const body = el('div', null,
+    el('p', { class: 'note', style: 'margin-top:0' }, `${paths.length} Fotos: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' …' : ''}`),
+    el('fieldset', null, el('legend', null, 'Art'), seg, info),
+    el('fieldset', null, el('legend', null, 'Optionen'),
+      el('label', { class: 'check' }, align, 'Fotos automatisch ausrichten'),
+      el('label', { class: 'check' }, half, 'Halbe Auflösung (deutlich schneller, braucht weniger Speicher)'),
+      el('p', { class: 'note', style: 'margin:0 0 6px' }, 'Volle Auflösung braucht bei 61 Megapixeln etwa 3–5 GB Arbeitsspeicher und rund 10–20 Sekunden pro Foto.')),
+    out);
+  sync();
+  const go = (close) => {
+    const o = { mode: m, half: half.checked, align: align.checked };
+    L.settings.merge = { half: o.half, align: o.align }; api.saveSettings({ merge: L.settings.merge });
+    close(); runMerge(paths, o);
+  };
+  modal('Zusammenführen', body, [{ label: 'Abbrechen' }, { label: 'Zusammenführen', primary: true, onclick: go }], { enter: go, width: '540px', focus: false });
+}
+let mergeListener = null;
+api.on('merge-progress', (p) => mergeListener && mergeListener(p));
+async function runMerge(paths, o) {
+  const bar = el('div', { class: 'progress' }, el('div')), line = el('div', { class: 'note' }, 'Starte…');
+  const extra = el('div', null, el('p', { class: 'note', style: 'margin-top:8px' }, 'Das kann je nach Anzahl und Größe der Fotos einige Minuten dauern.'));
+  const dlg = modal(MERGE_INFO[o.mode].title, el('div', null, line, bar, extra), [], { locked: true, width: '520px' });
+  const t0 = Date.now();
+  mergeListener = (p) => {
+    const name = p.file ? ((byPath(p.file) || {}).name || String(p.file).split(/[\\/]/).pop()) : '';
+    const txt = { laden: 'Lade', ausrichten: 'Richte aus und verrechne', verrechnen: 'Richte aus und verrechne', fertigstellen: 'Stelle fertig', speichern: 'Speichere', fertig: 'Fertig' }[p.phase] || p.phase;
+    line.textContent = txt + (name ? ': ' + name + ` (${p.index + 1} von ${p.count})` : '…');
+    bar.firstChild.style.width = Math.min(100, (p.step + (p.phase === 'ausrichten' || p.phase === 'verrechnen' ? 0.5 : 0)) / p.total * 100).toFixed(1) + '%';
+  };
+  try {
+    const r = await api.mergeImages(paths, o);
+    bar.firstChild.style.width = '100%';
+    const secs = Math.round((Date.now() - t0) / 1000);
+    line.textContent = `Fertig in ${secs >= 60 ? Math.floor(secs / 60) + ' min ' : ''}${secs % 60} s: ${String(r.dest).split(/[\\/]/).pop()}`;
+    const bad = (r.aligns || []).filter((a) => Math.abs(a.tx) > 300 || Math.abs(a.ty) > 300);
+    if (bad.length) extra.append(el('p', { class: 'note warn' }, 'Hinweis: ' + bad.map((a) => a.file).join(', ') + ' ließ sich nur stark verschoben ausrichten – bitte das Ergebnis prüfen.'));
+    dlg.foot.innerHTML = '';
+    dlg.foot.append(el('button', { onclick: () => api.reveal(r.dest) }, Menu.revealLabel()));
+    dlg.foot.append(el('button', { onclick: () => { dlg.close(); openResult(r.dest); } }, 'Im Entwickeln öffnen'));
+    dlg.foot.append(el('button', { class: 'primary', onclick: () => { dlg.close(); if (L.dir) openFolder(L.dir, true); } }, 'Schließen'));
+  } catch (e) {
+    line.textContent = 'Fehler: ' + e.message;
+    dlg.foot.append(el('button', { class: 'primary', onclick: dlg.close }, 'Schließen'));
+  } finally { mergeListener = null; }
+}
+async function openResult(dest) {
+  if (L.dir) await openFolder(L.dir, true);
+  if (byPath(dest)) { L.cur = dest; L.sel = new Set([dest]); switchModule('develop'); }
+}
+
 // ------------------------------------------------------------------ Rechtsklick-Menüs der Bibliothek
 function photoMenuItems(f, paths) {
   const n = paths.length, st = f._stack;
@@ -950,6 +1029,9 @@ function photoMenuItems(f, paths) {
     { label: 'Exportieren…', key: 'Strg+E', onclick: () => openExport(paths) },
     { label: 'Schnellexport', submenu: exportPresets().map((p) => ({ label: p.name, onclick: () => quickExportWith(p, paths) })) },
     { label: 'Speichern als' + (n > 1 ? ` (${n})` : ''), key: 'Strg+⇧+S', submenu: saveAsSubmenu(paths) },
+    { label: 'Zusammenführen' + (mergePaths(paths).length > 1 ? ` (${mergePaths(paths).length})` : ''), disabled: mergePaths(paths).length < 2, submenu: [
+      { label: 'Fokus-Stacking…', onclick: () => mergeDialog(mergePaths(paths), 'focus') },
+      { label: 'HDR…', onclick: () => mergeDialog(mergePaths(paths), 'hdr') }] },
     { sep: true },
     { label: Menu.revealLabel(), disabled: !api.isNative, onclick: () => api.reveal(f.path) },
     { label: 'Aussortieren…', key: 'Entf', danger: true, onclick: () => cleanupDialog(paths, 'Ausgewählte Fotos aussortieren') }
@@ -995,6 +1077,72 @@ function bindLibraryMenus() {
       { label: Menu.revealLabel(), disabled: !api.isNative, onclick: () => api.openPath(dir) }
     ]);
   });
+}
+
+// ------------------------------------------------------------------ Menüband (Befehle aus dem Hauptprozess)
+function inTextField() {
+  const t = document.activeElement, tag = t && t.tagName;
+  return (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(t.type)) || tag === 'TEXTAREA';
+}
+const DEV_CMDS = ['auto', 'noiseAuto', 'crop', 'masks', 'spots', 'wb', 'rotL', 'rotR', 'flip', 'before', 'zoom100', 'zoomIn', 'zoomOut', 'clip'];
+function menuCommand(cmd) {
+  const textCmd = ['undo', 'redo', 'selectAll'].includes(cmd) && inTextField();
+  if (!$('#modalWrap').classList.contains('hidden') && !textCmd && !['help', 'about', 'shortcuts'].includes(cmd)) return; // Dialog offen
+  const paths = targetPaths();
+  const [name, arg] = String(cmd).split(':');
+  if (DEV_CMDS.includes(name)) {
+    if (L.module !== 'develop') { if (!L.cur) { toast('Bitte zuerst ein Foto auswählen.'); return; } switchModule('develop'); setTimeout(() => Dev.command(name), 400); return; }
+    Dev.command(name); return;
+  }
+  switch (name) {
+    case 'open': pickAndOpen(); break;
+    case 'path': pathDialog(); break;
+    case 'import': importDialog(); break;
+    case 'export': openExport(paths); break;
+    case 'saveAs': saveAsDialog(paths); break;
+    case 'merge': mergeDialog(mergePaths(paths), arg); break;
+    case 'settings': openSettings(); break;
+    case 'undo': if (inTextField()) document.execCommand('undo'); else if (L.module === 'develop') Dev.command('undo'); break;
+    case 'redo': if (inTextField()) document.execCommand('redo'); else if (L.module === 'develop') Dev.command('redo'); break;
+    case 'selectAll':
+      if (inTextField()) document.execCommand('selectAll');
+      else if (L.module === 'library') { L.sel = new Set(L.gridList.map((f) => f.path)); updateSelectionClasses(); renderLibRight(); }
+      break;
+    case 'copySettings':
+      if (L.module === 'develop') Dev.command('copy');
+      else { const f = byPath(L.cur); if (f) api.readSidecar(f.path).then((sc) => copySettings(sc.settings, f.kind === 'raw')); }
+      break;
+    case 'pasteSettings': if (L.module === 'develop') Dev.command('paste'); else pasteTo(paths); break;
+    case 'resetEdits': if (paths.length) applyToPaths(paths, (c, isRaw) => P.defaults(isRaw), 'Zurücksetzen'); break;
+    case 'rating': setMeta(paths, { rating: +arg }); break;
+    case 'flag': setMeta(paths, { flag: +arg }); break;
+    case 'cleanup': cleanupDialog(Array.from(L.sel), 'Ausgewählte Fotos aussortieren'); break;
+    case 'module': switchModule(arg); break;
+    case 'compare': openCompare(); break;
+    case 'stack': $('#fStack').checked = !L.filters.stack; $('#fStack').dispatchEvent(new Event('change')); break;
+    case 'help': openHelp(arg); break;
+    case 'shortcuts': openHelp('tasten'); break;
+    case 'about': aboutDialog(); break;
+  }
+}
+api.on('menu', menuCommand);
+function openHelp(section) {
+  if (api.isNative) api.openHelp(section || '');
+  else window.open('../help/index.html' + (section ? '#' + section : ''), 'lucerna-hilfe', 'width=1100,height=850');
+}
+async function aboutDialog() {
+  const st = L.status || (await api.status().catch(() => ({})));
+  const body = el('div', { class: 'about' },
+    el('img', { src: 'logo.png', alt: '', class: 'about-logo' }),
+    el('h3', null, 'Lucerna'),
+    el('p', { class: 'note' }, 'Version ' + (st.version || '') + ' · schlanke Fotoentwicklung für RAW und JPEG'),
+    el('p', null, '© 2026 Daniel Grüssing'),
+    el('p', { class: 'note' }, 'Freie Software unter der GNU General Public License v3.0 (GPL-3.0). Quellcode: github.com/Pagadia/lucerna'),
+    el('p', { class: 'note' }, 'Fotos werden ausschließlich auf diesem Rechner bearbeitet – nichts wird ins Internet übertragen. Nur das optionale KI-Modell für die Motivauswahl wird einmalig heruntergeladen.'),
+    el('details', null, el('summary', null, 'Verwendete Bausteine'),
+      el('p', { class: 'note' }, 'Electron (MIT) · sharp/libvips (Apache 2.0 / LGPL) · LibRaw (LGPL 2.1 / CDDL) · ONNX Runtime (MIT) · U²-Net (Apache 2.0)')),
+    el('p', { class: 'note' }, 'RAW-Decoder: ' + (st.libraw ? 'LibRaw ' + (st.librawVersion || '') : 'nicht gefunden')));
+  modal('Über Lucerna', body, [{ label: 'Schließen', primary: true }], { width: '440px' });
 }
 
 // ------------------------------------------------------------------ Tastatur

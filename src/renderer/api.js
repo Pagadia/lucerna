@@ -64,6 +64,8 @@
     runImport: (items) => call('runImport', items),
     exportImages: (items, opt) => call('exportImages', items, opt),
     convertImages: (paths, opt) => call('convertImages', paths, opt),
+    mergeImages: (paths, opt) => call('mergeImages', paths, opt),
+    openHelp: (section) => call('openHelp', section),
     pickFolder: (title) => native ? native.invoke('pickFolder', title) : Promise.resolve(window.prompt(title || 'Ordnerpfad eingeben:')),
     pickFile: (title) => native ? native.invoke('pickFile', title) : Promise.resolve(window.prompt(title || 'Dateipfad eingeben:')),
     reveal: (p) => native ? native.invoke('reveal', p) : Promise.resolve(),

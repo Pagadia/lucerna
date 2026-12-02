@@ -14,6 +14,7 @@ const exif = require('./exif');
 const raw = require('./raw');
 const P = require('../shared/pipeline');
 const ai = require('./ai');
+const merge = require('./merge');
 
 sharp.cache({ memory: 200, files: 0, items: 50 });
 
@@ -58,7 +59,9 @@ async function saveSettings(patch) {
 
 async function status() {
   const exe = raw.findDcraw();
-  return { libraw: exe, librawVersion: exe ? raw.version() : null, platform: process.platform, dataDir };
+  let version = '';
+  try { version = require('../../package.json').version; } catch (_) {}
+  return { libraw: exe, librawVersion: exe ? raw.version() : null, platform: process.platform, dataDir, version };
 }
 
 // ------------------------------------------------------------ Presets
@@ -717,6 +720,73 @@ async function convertImages(paths, opt, onProgress) {
   return results;
 }
 
+// ------------------------------------------------------------ Zusammenführen: Fokus-Stacking / HDR
+// Ergebnis: neue 16-Bit-TIFF neben dem Referenzfoto („…-Fokus.tif“ bzw. „…-HDR.tif“)
+let mergeBusy = false;
+async function mergeImages(paths, opt, onProgress) {
+  if (mergeBusy) throw Object.assign(new Error('Es läuft bereits eine Zusammenführung.'), { code: 'BUSY' });
+  const mode = opt.mode === 'hdr' ? 'hdr' : 'focus';
+  if (!paths || paths.length < 2) throw new Error('Bitte mindestens zwei Fotos auswählen.');
+  if (paths.length > 40) throw new Error('Höchstens 40 Fotos auf einmal.');
+  mergeBusy = true;
+  const total = paths.length + 2;
+  const report = (step, phase, extra) => onProgress && onProgress(Object.assign({ step, total, phase }, extra || {}));
+  const worker = new Worker(path.join(__dirname, 'merge-worker.js'));
+  try {
+    // Aufnahmedaten lesen, Referenz bestimmen (Fokus: mittleres Foto, HDR: mittlere Belichtung)
+    const infos = await Promise.all(paths.map(async (p) => ({ path: p, meta: (await exif.readFileInfoAsync(p).catch(() => ({ meta: {} }))).meta || {} })));
+    infos.forEach((f) => { f.ev = merge.exifBrightness(f.meta); });
+    let order = infos.slice();
+    if (mode === 'hdr' && infos.every((f) => f.ev != null)) order.sort((a, b) => a.ev - b.ev);
+    const ref = order[(order.length - 1) >> 1];
+    const darkest = mode === 'hdr' && infos.every((f) => f.ev != null) ? order[0] : null;
+    order = [ref, ...order.filter((f) => f !== ref)];
+    let W = 0, H = 0, refRaw = false, sab = null;
+    const aligns = [];
+    for (let i = 0; i < order.length; i++) {
+      const f = order[i];
+      report(i, 'laden', { file: f.path, index: i, count: order.length });
+      const sc = hasSide(f.path) ? await readSidecar(f.path) : {};
+      const isRaw = kindOf(f.path) === 'raw';
+      const lens = P.normalize(sc.settings || {}, isRaw).lens;
+      let img = await loadLinear(f.path, { long: opt.half ? 4800 : 0, allowFallback: false });
+      if (img.lensCorr && lensFlagsKey(lens) && !opt.half) img = await correctLensParallel(img, lens);
+      if (i === 0) {
+        W = img.w; H = img.h; refRaw = img.isRaw;
+        await runWorker(worker, { cmd: 'init', mode, w: W, h: H });
+      } else if (img.w !== W || img.h !== H) {
+        throw new Error(`„${path.basename(f.path)}“ hat eine andere Größe (${img.w} × ${img.h}) als das Referenzfoto (${W} × ${H}).`);
+      }
+      if (!sab) sab = new SharedArrayBuffer(W * H * 6); // ein Puffer für alle Fotos
+      new Uint16Array(sab).set(img.data); img = null;
+      report(i, mode === 'hdr' ? 'verrechnen' : 'ausrichten', { file: f.path, index: i, count: order.length });
+      const kExif = f.ev != null && ref.ev != null ? Math.pow(2, f.ev - ref.ev) : null;
+      const r = await runWorker(worker, { cmd: 'add', sab, isRef: i === 0, align: opt.align !== false, floor: darkest === f ? 1e-4 : 0, kExif });
+      aligns.push(Object.assign({ file: path.basename(f.path) }, r.align));
+    }
+    report(order.length, 'fertigstellen');
+    const fin = await runWorker(worker, { cmd: 'finish' });
+    sab = null;
+    await worker.terminate().catch(() => {}); // Speicher des Workers sofort freigeben
+    const merged = { w: W, h: H, isRaw: mode === 'focus' && refRaw, data: new Uint16Array(fin.sab) };
+    // Grundentwicklung (wie beim Öffnen ohne Bearbeitung), damit die TIFF wie gewohnt aussieht
+    const look = P.defaults(merged.isRaw);
+    look.sharpen = 0;
+    const out = await processFull(merged, look);
+    report(order.length + 1, 'speichern');
+    const dest = uniquePath(path.join(path.dirname(ref.path), path.basename(ref.path).replace(/\.[^.]+$/, '') + (mode === 'hdr' ? '-HDR' : '-Fokus') + '.tif'));
+    await sharp(out.data, { raw: { width: out.w, height: out.h, channels: 3 }, limitInputPixels: false })
+      .toColourspace('rgb16').withIccProfile('srgb').tiff({ compression: 'lzw', predictor: 'horizontal' }).toFile(dest);
+    const st = await fsp.stat(ref.path).catch(() => null);
+    if (st) await fsp.utimes(dest, st.atime, st.mtime).catch(() => {});
+    report(total, 'fertig', { dest });
+    return { ok: true, dest, ref: ref.path, aligns };
+  } finally {
+    mergeBusy = false;
+    worker.terminate().catch(() => {});
+  }
+}
+
 // ------------------------------------------------------------ KI-Auswahl (lokal)
 async function aiStatus() { return ai.status(); }
 async function aiDownloadModel(onProgress) { return ai.downloadModel(onProgress); }
@@ -738,7 +808,7 @@ async function aiSky(file, lensFlags, box) {
 }
 
 module.exports = {
-  convertImages,
+  convertImages, mergeImages,
   moveFiles, restoreFiles, findCards, scanImport, runImport,
   aiStatus, aiDownloadModel, aiSubject, aiSky,
   init, status, getSettings, saveSettings, getPresets, savePresets,

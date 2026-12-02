@@ -10,8 +10,8 @@ Die Originalfotos werden dabei nie verändert.
 ------------------
 - macOS 12 (Monterey) oder neuer
 - Die passende Version für den Mac:
-    Apple-Chip (M1, M2, M3, M4 …):  Lucerna-1.7.1-arm64.dmg
-    Intel-Prozessor:                 Lucerna-1.7.1.dmg
+    Apple-Chip (M1, M2, M3, M4 …):  Lucerna-1.8.0-arm64.dmg
+    Intel-Prozessor:                 Lucerna-1.8.0.dmg
   Welcher Chip verbaut ist, steht unter  > „Über diesen Mac“
   bei „Chip“ bzw. „Prozessor“.
 - Mindestens 8 GB Arbeitsspeicher, empfohlen 16 GB
@@ -151,6 +151,6 @@ Nur nötig, wenn keine fertige DMG vorliegt:
 Details stehen in der Datei LIESMICH.txt im Projektordner.
 
 
-© 2026 Daniel Grüssing. Alle Rechte vorbehalten.
+© 2026 Daniel Grüssing. Lizenz: GNU General Public License v3.0 (GPL-3.0).
 Lucerna verwendet LibRaw (LGPL 2.1 / CDDL 1.0), sharp/libvips (Apache 2.0 /
 LGPL 3.0), ONNX Runtime (MIT) und das Modell U²-Net (Apache 2.0).
