@@ -2,28 +2,38 @@
 
 Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
 
-<img width="2560" height="1392" alt="Screenshot 1" src="https://github.com/user-attachments/assets/1a299e2e-5731-4841-b477-e4ce7b834988" />
+![Bibliothek: Ordneransicht mit Filtern, Bewertung und Bildinfo](docs/screenshots/1-bibliothek.jpg)
 
-<img width="2560" height="1392" alt="Screenshot 5" src="https://github.com/user-attachments/assets/7b1d55e2-bcef-4d28-9ee5-9e5d11eb1883" />
+![Entwickeln: Regler für Belichtung, Ton, Farbe und mehr](docs/screenshots/2-entwickeln.jpg)
 
-<img width="2560" height="1392" alt="Screenshot 2" src="https://github.com/user-attachments/assets/aa942b48-0886-4d9f-bd15-4e1c5ac267bf" />
-
-<img width="809" height="798" alt="Screenshot 3" src="https://github.com/user-attachments/assets/68f97e0c-bb12-48b0-bb06-820abf9de4d2" />
-
-<img width="2560" height="1392" alt="Screenshot 4" src="https://github.com/user-attachments/assets/5e131cf5-b878-4dc5-9b08-28bcfdd52313" />
-
-
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/3-masken.jpg" alt="Masken mit ovaler, drehbarer Pinselspitze"><br><sub>Masken – Pinsel mit ovaler, drehbarer Spitze</sub></td>
+<td width="50%"><img src="docs/screenshots/4-zuschneiden.jpg" alt="Zuschneiden mit Seitenverhältnis 16:10"><br><sub>Zuschneiden – auch 16:10 und 19,5:9</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/5-vergleich.jpg" alt="Vergleichsansicht mit drei Fotos"><br><sub>Vergleich – bis zu vier Fotos nebeneinander</sub></td>
+<td width="50%"><img src="docs/screenshots/7-anleitung.jpg" alt="Eingebaute Anleitung mit Bildern"><br><sub>Eingebaute Anleitung (F1)</sub></td>
+</tr>
+</table>
 
 ## Funktionen
 
-- Ordneransicht mit Filtern, auch für Netzwerkordner (NAS)
-- RAW-Entwicklung über LibRaw, dazu JPEG und weitere Bildformate
-- Belichtung, Kontrast, Lichter/Tiefen, Weißabgleich und mehr
+- Ordneransicht mit Filtern, auch für Netzwerkordner (NAS); Sterne, Markierungen, Serien stapeln
+- RAW-Entwicklung über LibRaw, dazu JPEG, PNG, TIFF, WebP und weitere Bildformate
+- Belichtung, Kontrast, Lichter/Tiefen, Weißabgleich mit Pipette, Gradationskurve, Farbmischer (HSL), Dunst, Klarheit
+- Rauschreduzierung mit automatischer Einstellung nach ISO-Wert
 - Automatische Objektivkorrektur aus den Kameradaten (Verzeichnung, Vignettierung, Farbsäume)
 - Auto-Korrektur per Knopfdruck
-- Masken: Pinsel, Verlauf, Radial
-- Lokale KI-Auswahl für Motiv und Himmel – läuft komplett auf dem eigenen PC, es werden keine Fotos ins Internet übertragen
-- Export in verschiedene Formate
+- Masken: Pinsel (auch oval und drehbar), Verlauf, Radial
+- Lokale KI-Auswahl für Motiv und Himmel per Rahmen – läuft komplett auf dem eigenen PC, es werden keine Fotos ins Internet übertragen
+- Retusche (Sensorflecken entfernen), Zuschneiden mit festen Seitenverhältnissen
+- **Fokus-Stacking und HDR**: mehrere Fotos automatisch ausrichten und zusammenführen
+- Vergleichsansicht, Import von der Speicherkarte, Aussortieren ohne Löschen
+- Export und „Speichern als“ in JPEG, TIFF, PNG, WebP und AVIF
+- Menüband, Rechtsklick-Menüs und eingebaute Anleitung mit Bildern
+
+<p align="center"><img src="docs/screenshots/6-zusammenfuehren.png" width="520" alt="Dialog Zusammenführen für Fokus-Stacking und HDR"></p>
 
 ## Download
 
