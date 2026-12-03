@@ -84,8 +84,10 @@ jobs:
           tar xzf libraw.tar.gz
           cd LibRaw-$V
           ./configure --disable-shared --enable-static --disable-openmp \
-                      --disable-jpeg --disable-jasper --disable-lcms --disable-dependency-tracking
-          make -j"$(sysctl -n hw.ncpu)"
+                      --disable-jpeg --disable-lcms --disable-dependency-tracking
+          # Nur dcraw_emu bauen (C++). Die übrigen Beispielprogramme sind in C und
+          # lassen sich gegen die statische C++-Bibliothek nicht linken – brauchen wir auch nicht.
+          make -j"$(sysctl -n hw.ncpu)" bin/dcraw_emu
           cp bin/dcraw_emu "$TARGET/"
           strip "$TARGET/dcraw_emu" || true
           cp COPYRIGHT LICENSE.LGPL LICENSE.CDDL "$TARGET/" 2>/dev/null || true
