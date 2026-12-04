@@ -61,6 +61,32 @@ Lucerna ist nicht über ein Apple-Entwicklerkonto beglaubigt. Beim ersten Start 
 xattr -cr /Applications/Lucerna.app
 ```
 
+### Hinweis für Linux
+
+> **Experimentell:** Die Linux-Version ist neu und noch kaum getestet. Rückmeldungen – ob es läuft oder wo es hakt – gern als [Issue](../../issues) oder im Forum.
+
+**Ubuntu, Debian, Linux Mint:** Am besten das `.deb`-Paket verwenden. Per Doppelklick installieren oder im Terminal:
+
+```
+sudo apt install ./lucerna_x.y.z_amd64.deb
+```
+
+Lucerna erscheint danach im Anwendungsmenü unter *Grafik*.
+
+**Andere Distributionen:** Das AppImage ausführbar machen und starten:
+
+```
+chmod +x Lucerna-x.y.z-x86_64.AppImage
+./Lucerna-x.y.z-x86_64.AppImage
+```
+
+Falls das AppImage nicht startet:
+- **Fehlermeldung zu FUSE / `libfuse.so.2`:** Paket nachinstallieren – Ubuntu 24.04: `sudo apt install libfuse2t64`, ältere Ubuntu/Debian: `sudo apt install libfuse2`, Fedora: `sudo dnf install fuse-libs`.
+- **Meldung zur „SUID sandbox“** (z. B. Ubuntu 24.04): das `.deb`-Paket verwenden oder das AppImage mit `--no-sandbox` starten.
+
+Speicherkarten, USB-Sticks und eingehängte NAS-Freigaben (`/media`, `/run/media`, `/mnt`) erscheinen in Lucerna links bei den Ordnern. Einstellungen und Vorgaben liegen in `~/.config/Lucerna`. Ausführliche Anleitung: [README-Linux.txt](README-Linux.txt)
+
+
 ## Selbst bauen
 
 Voraussetzung: [Node.js](https://nodejs.org) (Version 20 oder neuer).
@@ -68,7 +94,7 @@ Voraussetzung: [Node.js](https://nodejs.org) (Version 20 oder neuer).
 ```
 npm ci
 npm start          # Programm direkt starten
-npm run dist       # Windows-Installer bauen (landet im Ordner dist)
+npm run dist:win oder dist:mac       # Windows-Installer oder Mac-Programm bauen (landet im Ordner dist)
 ```
 
 ## Lizenz
