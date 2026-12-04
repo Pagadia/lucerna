@@ -176,6 +176,19 @@ async function listDrives() {
     const ents = await fsp.readdir('/Volumes', { withFileTypes: true }).catch(() => []);
     return ents.filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => ({ name: e.name, path: path.join('/Volumes', e.name) }));
   }
+  if (process.platform === 'linux') {
+    const os = require('os'), user = os.userInfo().username, out = [{ name: 'Persönlicher Ordner', path: os.homedir() }];
+    // USB-Sticks, Speicherkarten, NAS-Freigaben (je nach Distribution unter /media/<user>, /run/media/<user> oder /mnt)
+    for (const base of [path.join('/media', user), path.join('/run/media', user), '/media', '/mnt']) {
+      const ents = await fsp.readdir(base, { withFileTypes: true }).catch(() => []);
+      for (const e of ents) {
+        const p = path.join(base, e.name);
+        if ((e.isDirectory() || e.isSymbolicLink()) && e.name !== user && !out.some((o) => o.path === p)) out.push({ name: e.name, path: p });
+      }
+    }
+    out.push({ name: '/', path: '/' });
+    return out;
+  }
   if (process.platform !== 'win32') return [{ name: '/', path: '/' }];
   const out = [];
   for (const l of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {

@@ -1,6 +1,6 @@
 # Lucerna
 
-Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows und Mac zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
+Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows, Mac und Linux zum Sichten und Bearbeiten von JPEG- und RAW-Dateien. Es ist bewusst übersichtlich gehalten: Ordner öffnen, Bilder filtern, entwickeln, exportieren.
 
 ![Bibliothek: Ordneransicht mit Filtern, Bewertung und Bildinfo](docs/screenshots/1-bibliothek.jpg)
 
@@ -44,8 +44,10 @@ Die aktuelle Version findest du unter **[Releases](../../releases/latest)**:
 | Windows 10/11 | `Lucerna Setup x.y.z.exe` – herunterladen und per Doppelklick installieren |
 | Mac mit Apple-Chip (M1, M2, M3, M4 …) | `Lucerna-x.y.z-arm64.dmg` |
 | Mac mit Intel-Prozessor | `Lucerna-x.y.z.dmg` |
+| Linux (Ubuntu, Debian, Mint …) | `lucerna_x.y.z_amd64.deb` |
+| Linux (alle anderen) | `Lucerna-x.y.z-x86_64.AppImage` |
 
-Auf dem Mac die DMG öffnen und Lucerna in den Ordner „Programme“ ziehen. Ausführliche Anleitungen: [README-Windows.txt](README-Windows.txt) und [README-Mac.txt](README-Mac.txt).
+Auf dem Mac die DMG öffnen und Lucerna in den Ordner „Programme“ ziehen. Ausführliche Anleitungen: [README-Windows.txt](README-Windows.txt), [README-Mac.txt](README-Mac.txt) und [README-Linux.txt](README-Linux.txt).
 
 ### Hinweis zur Windows-Warnung
 

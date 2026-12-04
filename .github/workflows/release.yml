@@ -9,6 +9,8 @@ name: Release bauen
 #  - Windows:  Lucerna Setup x.y.z.exe
 #  - Mac:      Lucerna-x.y.z-arm64.dmg (Apple-Chip M1/M2/M3/M4 …)
 #              Lucerna-x.y.z.dmg       (Intel-Prozessor)
+#  - Linux:    Lucerna-x.y.z-x86_64.AppImage (alle Distributionen)
+#              lucerna_x.y.z_amd64.deb       (Ubuntu, Debian, Linux Mint …)
 on:
   push:
     tags:
@@ -111,10 +113,62 @@ jobs:
           name: Lucerna-Mac-${{ matrix.arch }}
           path: dist/*.dmg
 
+  linux:
+    # Ubuntu 22.04 als Basis, damit das Programm auch auf älteren Distributionen läuft
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # LibRaw (dcraw_emu) statisch bauen – ohne zusätzliche Pakete auf dem Zielrechner
+      - name: LibRaw bauen
+        run: |
+          set -e
+          TARGET="$GITHUB_WORKSPACE/vendor/libraw/linux"
+          mkdir -p "$TARGET"
+          cd "$RUNNER_TEMP"
+          OK=0
+          for V in 0.22.3 0.22.2 0.22.1 0.22.0 0.21.4 0.21.3; do
+            if curl -fsSL "https://www.libraw.org/data/LibRaw-$V.tar.gz" -o libraw.tar.gz; then OK=1; break; fi
+          done
+          [ "$OK" = "1" ] || { echo "LibRaw-Quellcode nicht gefunden"; exit 1; }
+          tar xzf libraw.tar.gz
+          cd LibRaw-$V
+          ./configure --disable-shared --enable-static --disable-openmp \
+                      --disable-jpeg --disable-lcms --disable-dependency-tracking
+          make -j"$(nproc)" bin/dcraw_emu
+          cp bin/dcraw_emu "$TARGET/"
+          strip "$TARGET/dcraw_emu" || true
+          chmod +x "$TARGET/dcraw_emu"
+          cp COPYRIGHT LICENSE.LGPL LICENSE.CDDL "$TARGET/" 2>/dev/null || true
+          echo "LibRaw $V (aus dem Quellcode gebaut, $(uname -m))" > "$TARGET/VERSION.txt"
+          echo "--- Abhängigkeiten von dcraw_emu:"
+          ldd "$TARGET/dcraw_emu"
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Linux-Programm bauen
+        run: npx electron-builder --linux AppImage deb --x64 --publish never
+
+      - name: Pakete ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lucerna-Linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+
   release:
-    # Erst wenn Windows und beide Mac-Versionen fertig sind – und nur bei einem Versions-Tag
+    # Erst wenn Windows, beide Mac-Versionen und Linux fertig sind – und nur bei einem Versions-Tag
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, mac]
+    needs: [windows, mac, linux]
     runs-on: ubuntu-latest
     steps:
       - name: Dateien einsammeln
@@ -129,4 +183,6 @@ jobs:
           files: |
             dist/*.exe
             dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
           generate_release_notes: true

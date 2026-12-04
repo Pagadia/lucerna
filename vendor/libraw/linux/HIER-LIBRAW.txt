@@ -1,0 +1,3 @@
+Hier legt der GitHub-Bau (release.yml) automatisch dcraw_emu von LibRaw ab.
+Zum Selbstbauen unter Linux: LibRaw installieren (z. B. sudo apt install libraw-bin)
+oder dcraw_emu hierher kopieren.
