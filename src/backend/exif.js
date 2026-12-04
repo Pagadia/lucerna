@@ -102,6 +102,8 @@ function collect(t) {
   meta.iso = t.val(pick(0x8827));
   meta.focalLength = t.val(pick(0x920a));
   meta.lens = t.str(pick(0xa434));
+  meta.focal35 = t.val(pick(0xa405));
+  meta.lensMake = t.str(pick(0xa433));
   meta.dateTaken = t.str(pick(0x9003)) || t.str(pick(0x132));
   const sub = t.str(pick(0x9291));
   if (sub && /^\d+$/.test(sub)) meta.subSec = sub;

@@ -27,3 +27,38 @@ const sw=4,sh=2; const im=new Uint16Array(sw*sh*3); for(let p=0;p<sw*sh;p++) im[
 const r=P.applyGeometry(im,sw,sh,{rot:90,flip:false,angle:0,crop:{x:0,y:0,w:1,h:1}});
 console.log('rot90',r.w,r.h,Array.from({length:r.w*r.h},(_,p)=>r.data[p*3]/1000).join(','));
 console.log('OK');
+
+// ---- Perspektive (1.9)
+const test = (n, f) => { f(); console.log('ok –', n); };
+test('Perspektive: Standard ist inaktiv, Bild bleibt unverändert', () => {
+  const s = P.normalize({}, true);
+  assert.equal(P.perspActive(s.lens.persp), false);
+  assert.equal(P.perspMatrix(300, 200, s.lens.persp), null);
+  assert.equal(P.isDefault(s, true), true);
+  const src = new Uint16Array(30 * 20 * 3).map((_, i) => i * 7 % 65536);
+  assert.deepEqual(Array.from(P.correctLens(src, 30, 20, null, s.lens)), Array.from(src));
+});
+test('Perspektive: Bildmitte bleibt, Ränder abgedeckt, isDefault erkennt Änderung', () => {
+  const pp = { v: 40, h: -20, aspect: 0, scale: 100 };
+  const H = P.perspMatrix(3000, 2000, pp), o = [0, 0];
+  P.m3apply(H, 0, 0, o);
+  assert.ok(Math.abs(o[0]) < 1e-6 && Math.abs(o[1]) < 1e-6);
+  // jede Ausgabe-Ecke stammt aus dem Quellbild
+  const Hi = P.m3inv(H);
+  for (const [x, y] of [[-1500, -1000], [1500, -1000], [1500, 1000], [-1500, 1000]]) {
+    P.m3apply(Hi, x, y, o);
+    assert.ok(Math.abs(o[0]) <= 1500.5 && Math.abs(o[1]) <= 1000.5, 'Ecke außerhalb: ' + o);
+  }
+  assert.equal(P.isDefault({ lens: { persp: pp } }, true), false);
+});
+test('Perspektive geführt: bekannte Verzerrung wird wiedergefunden', () => {
+  const w = 3000, h = 2000, q = { v: 30, h: -12, rot: 0 };
+  const Hi = P.m3inv(P.perspRaw(w, h, q)), A = [0, 0], B = [0, 0];
+  const g = (t, a, b) => { P.m3apply(Hi, a[0], a[1], A); P.m3apply(Hi, b[0], b[1], B); return { t, a: [A[0] / w + 0.5, A[1] / h + 0.5], b: [B[0] / w + 0.5, B[1] / h + 0.5] }; };
+  const gs = [g('v', [-600, -500], [-600, 500]), g('v', [700, -400], [700, 600]), g('h', [-800, -300], [800, -300]), g('h', [-500, 600], [900, 600])];
+  const r = P.solvePerspective(w, h, { rot: 0 }, gs);
+  assert.ok(Math.abs(r.v - 30) < 0.3 && Math.abs(r.h + 12) < 0.3 && Math.abs(r.angle) < 0.2, JSON.stringify(r));
+  // nur eine Linie → nur Winkel
+  const r1 = P.solvePerspective(w, h, { rot: 0 }, [{ t: 'v', a: [0.5, 0.2], b: [0.52, 0.8] }]);
+  assert.equal(r1.v, 0); assert.equal(r1.h, 0); assert.ok(Math.abs(r1.angle - Math.atan2(0.02 * w, 0.6 * h) * 180 / Math.PI) < 0.2, JSON.stringify(r1));
+});

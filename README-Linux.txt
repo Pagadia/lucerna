@@ -24,12 +24,12 @@ Der RAW-Entwickler (LibRaw) ist im Programm enthalten.
 
 2A. UBUNTU, DEBIAN, LINUX MINT: .deb-PAKET (empfohlen)
 ------------------------------------------------------
-Datei:  lucerna_1.8.3_amd64.deb
+Datei:  lucerna_1.9.0_amd64.deb
 
 - Doppelklick auf die Datei öffnet die Software-Verwaltung > „Installieren“.
 - Oder im Terminal im Download-Ordner:
 
-      sudo apt install ./lucerna_1.8.3_amd64.deb
+      sudo apt install ./lucerna_1.9.0_amd64.deb
 
 Lucerna erscheint danach im Anwendungsmenü (Kategorie Grafik).
 Deinstallieren:  sudo apt remove lucerna
@@ -38,7 +38,7 @@ Neue Version:    einfach die neue .deb-Datei genauso installieren.
 
 2B. ALLE ANDEREN DISTRIBUTIONEN: AppImage
 -----------------------------------------
-Datei:  Lucerna-1.8.3-x86_64.AppImage
+Datei:  Lucerna-1.9.0-x86_64.AppImage
 
 Ein AppImage ist ein einzelnes, eigenständiges Programm – keine Installation.
 
@@ -46,7 +46,7 @@ Ein AppImage ist ein einzelnes, eigenständiges Programm – keine Installation.
 2. Ausführbar machen: Rechtsklick > Eigenschaften > Berechtigungen >
    „Als Programm ausführen“ – oder im Terminal:
 
-      chmod +x Lucerna-1.8.3-x86_64.AppImage
+      chmod +x Lucerna-1.9.0-x86_64.AppImage
 
 3. Doppelklick zum Starten.
 
@@ -58,7 +58,7 @@ Startet das AppImage nicht:
 - Meldung zur „SUID sandbox“ / „chrome-sandbox“ (z. B. unter Ubuntu 24.04):
   das .deb-Paket verwenden – oder das AppImage so starten:
 
-      ./Lucerna-1.8.3-x86_64.AppImage --no-sandbox
+      ./Lucerna-1.9.0-x86_64.AppImage --no-sandbox
 
 
 3. NAS UND SPEICHERKARTEN

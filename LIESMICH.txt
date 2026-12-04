@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.8.3.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.0.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,24 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 1.9
+----------
+- Objektivprofile: Für RAWs ohne Korrekturdaten in der Datei (Canon, Nikon,
+  Fujifilm, Panasonic, Olympus, Pentax …) sucht Lucerna automatisch ein
+  passendes Profil aus der freien Lensfun-Datenbank (rund 1.500 Objektive,
+  läuft offline). Im Panel „Objektivkorrektur“ unter „Profil“: Automatisch,
+  Keine Korrektur oder „Profil wählen…“ mit Suche – auch für adaptierte und
+  manuelle Objektive. Sony-RAWs nutzen weiterhin die Daten aus der Kamera.
+- Neues Panel „Perspektive“ gegen stürzende Linien:
+  · Manuell: Regler Vertikal, Horizontal, Seitenverhältnis, Skalieren
+    (beim Ziehen mit schneller Vorschau und Raster).
+  · Geführt: „Hilfslinien zeichnen“ (Taste T) – bis zu 4 Linien an Kanten
+    ziehen, die gerade sein sollen; Lucerna richtet das Bild danach aus.
+  Das Bild wird automatisch so vergrößert, dass keine leeren Ränder bleiben.
+- Beim Kopieren/Einfügen gehört die Perspektive zur Gruppe
+  „Zuschnitt, Drehung & Perspektive“.
 
 
 NEU IN 1.8.3
@@ -266,7 +284,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.8.3-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.0-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:

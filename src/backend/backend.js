@@ -15,6 +15,7 @@ const raw = require('./raw');
 const P = require('../shared/pipeline');
 const ai = require('./ai');
 const merge = require('./merge');
+const lensfun = require('./lensfun');
 
 sharp.cache({ memory: 200, files: 0, items: 50 });
 
@@ -345,21 +346,58 @@ async function loadPreviewBase(file) {
   while (previewCache.size > 8) previewCache.delete(previewCache.keys().next().value);
   try { return await p; } catch (e) { previewCache.delete(key); throw e; }
 }
-const lensFlagsKey = (f) => (f ? (f.dist ? 'd' : '') + (f.vig ? 'v' : '') + (f.ca ? 'c' : '') : '');
-function lensInfo(img) {
-  const lc = img.lensCorr;
-  return { available: !!lc, dist: !!(lc && lc.dist), vig: !!(lc && lc.vig), ca: !!(lc && lc.caR) };
+const lensOnlyKey = (f) => (f ? (f.dist ? 'd' : '') + (f.vig ? 'v' : '') + (f.ca ? 'c' : '') + ((f.dist || f.vig || f.ca) ? ':' + (f.profile || 'auto') : '') : '');
+const perspKey = (f) => { const p = f && f.persp; return P.perspActive(p) ? '|p' + [p.v, p.h, p.aspect, p.scale, p.rot, p.flip ? 1 : 0].join(',') : ''; };
+const lensFlagsKey = (f) => lensOnlyKey(f) + perspKey(f);
+// Muss das Bild umgerechnet werden (Objektivkorrektur und/oder Perspektive)?
+const needsCorr = (img, f) => !!((lensOnlyKey(f) && lensFor(img, f)) || perspKey(f));
+// Welche Korrekturdaten gelten? Kameradaten (Sony-RAW), Objektivprofil (Lensfun) oder keine.
+//  profile 'auto': RAW → Kameradaten, sonst automatisch erkanntes Profil; JPEG & Co. → keine
+//                  (Kamera-JPEGs sind meist schon in der Kamera korrigiert)
+//  profile 'none': keine Korrektur;  profile '<Hersteller>|<Modell>': dieses Profil
+const lensResolved = new Map();
+const lastMeta = new Map(); // zuletzt geladene Aufnahmedaten je Datei (für die Profil-Suche)
+const exifCacheGet = (f) => lastMeta.get(f) || null;
+function lensFor(img, flags) {
+  const prof = (flags && flags.profile) || 'auto';
+  if (prof === 'none') return null;
+  const key = (img.meta && (img.meta.make + img.meta.model + img.meta.lens + img.meta.focalLength + img.meta.fNumber)) + '|' + prof + '|' + (img.w / img.h).toFixed(3);
+  if (lensResolved.has(key)) return lensResolved.get(key);
+  let lc = null;
+  try {
+    if (prof.includes('|')) lc = lensfun.tables(lensfun.byId(prof), img.meta, img.w, img.h);
+    else if (img.lensCorr) lc = img.lensCorr;
+    else if (img.isRaw) lc = lensfun.tables(lensfun.findLens(img.meta), img.meta, img.w, img.h);
+  } catch (e) { console.warn('Objektivprofil:', e.message); lc = null; }
+  lensResolved.set(key, lc);
+  if (lensResolved.size > 50) lensResolved.delete(lensResolved.keys().next().value);
+  return lc;
+}
+function lensInfo(img, flags) {
+  const lc = lensFor(img, flags);
+  let suggestion = null;
+  try { const l = lensfun.findLens(img.meta); if (l) suggestion = { id: l.id, name: lensfun.tables(l, img.meta, img.w, img.h).name }; } catch (_) {}
+  const info = { profile: (flags && flags.profile) || 'auto', camera: !!img.lensCorr, lensName: (img.meta && img.meta.lens) || '', suggestion, isRaw: !!img.isRaw };
+  if (!lc) return Object.assign(info, { available: false, source: 'none' });
+  if (lc.lf) return Object.assign(info, { available: true, source: 'lensfun', name: lc.name, dist: !!lc.lf.dist, vig: !!lc.lf.vig, ca: !!lc.lf.caR });
+  return Object.assign(info, { available: true, source: 'camera', dist: !!lc.dist, vig: !!lc.vig, ca: !!lc.caR });
+}
+function lensSearch(query, file) {
+  const info = file ? exifCacheGet(file) : null;
+  return lensfun.search(query, info || {});
 }
 const correctedCache = new Map();
 async function loadPreview(file, lensFlags) {
   const base = await loadPreviewBase(file);
   const fk = lensFlagsKey(lensFlags);
-  const out = Object.assign({}, base, { lens: lensInfo(base) });
+  const out = Object.assign({}, base, { lens: lensInfo(base, lensFlags) });
   delete out.lensCorr;
-  if (!base.lensCorr || !fk) return out;
+  lastMeta.set(file, base.meta);
+  const lc = lensFor(base, lensFlags);
+  if (!needsCorr(base, lensFlags)) return out;
   const key = file + '|' + fk + '|' + base.w;
   if (!correctedCache.has(key)) {
-    correctedCache.set(key, P.correctLens(base.data, base.w, base.h, base.lensCorr, lensFlags));
+    correctedCache.set(key, P.correctLens(base.data, base.w, base.h, lc, lensFlags));
     while (correctedCache.size > 6) correctedCache.delete(correctedCache.keys().next().value);
   }
   out.data = correctedCache.get(key);
@@ -380,7 +418,7 @@ let fullCorr = { key: null, p: null };
 async function loadFull(file, lensFlags) {
   const base = await loadFullBase(file);
   const fk = lensFlagsKey(lensFlags);
-  if (!base.lensCorr || !fk) return base;
+  if (!needsCorr(base, lensFlags)) return base;
   const key = fullCache.key + '|' + fk;
   if (fullCorr.key !== key) fullCorr = { key, p: correctLensParallel(base, lensFlags) };
   return fullCorr.p;
@@ -392,7 +430,7 @@ async function correctLensParallel(img, flags) {
   const workers = getPool(), rows = Math.ceil(h / workers.length);
   await Promise.all(workers.map((wk, i) => {
     const y0 = i * rows, y1 = Math.min(h, y0 + rows);
-    return y0 < y1 ? runWorker(wk, { cmd: 'lens', srcSab, outSab, w, h, lc: img.lensCorr, flags, y0, y1 }) : null;
+    return y0 < y1 ? runWorker(wk, { cmd: 'lens', srcSab, outSab, w, h, lc: lensFor(img, flags), flags, y0, y1 }) : null;
   }));
   return Object.assign({}, img, { data: new Uint16Array(outSab) });
 }
@@ -505,7 +543,7 @@ async function exportImages(items, opt, onProgress) {
       if (inCache) img = await loadFull(it.path, lensFlags);
       else {
         img = await loadLinear(it.path, { long: 0, allowFallback: false });
-        if (img.lensCorr && lensFlagsKey(lensFlags)) img = await correctLensParallel(img, lensFlags);
+        if (needsCorr(img, lensFlags)) img = await correctLensParallel(img, lensFlags);
       }
       const spots = P.normalize(settings, img.isRaw).spots;
       if (spots.length) {
@@ -761,9 +799,9 @@ async function mergeImages(paths, opt, onProgress) {
       report(i, 'laden', { file: f.path, index: i, count: order.length });
       const sc = hasSide(f.path) ? await readSidecar(f.path) : {};
       const isRaw = kindOf(f.path) === 'raw';
-      const lens = P.normalize(sc.settings || {}, isRaw).lens;
+      const lens = Object.assign(P.normalize(sc.settings || {}, isRaw).lens, { persp: null }); // Perspektive nicht beim Zusammenfügen
       let img = await loadLinear(f.path, { long: opt.half ? 4800 : 0, allowFallback: false });
-      if (img.lensCorr && lensFlagsKey(lens) && !opt.half) img = await correctLensParallel(img, lens);
+      if (needsCorr(img, lens)) img = await correctLensParallel(img, lens);
       if (i === 0) {
         W = img.w; H = img.h; refRaw = img.isRaw;
         await runWorker(worker, { cmd: 'init', mode, w: W, h: H });
@@ -821,7 +859,7 @@ async function aiSky(file, lensFlags, box) {
 }
 
 module.exports = {
-  convertImages, mergeImages,
+  convertImages, mergeImages, lensSearch,
   moveFiles, restoreFiles, findCards, scanImport, runImport,
   aiStatus, aiDownloadModel, aiSubject, aiSky,
   init, status, getSettings, saveSettings, getPresets, savePresets,

@@ -23,7 +23,7 @@
       nrLuma: 0, nrDetail: 50, nrColor: isRaw ? 25 : 0,
       dehaze: 0,
       vignette: 0,
-      lens: { dist: true, vig: true, ca: true },
+      lens: { dist: true, vig: true, ca: true, profile: 'auto' },
       masks: [],
       spots: [],
       curve: { rgb: [[0, 0], [1, 1]], r: [[0, 0], [1, 1]], g: [[0, 0], [1, 1]], b: [[0, 0], [1, 1]] },
@@ -54,6 +54,8 @@
     o.geom = Object.assign({}, d.geom, (s && s.geom) || {});
     o.geom.crop = Object.assign({}, d.geom.crop, (s && s.geom && s.geom.crop) || {});
     o.lens = Object.assign({}, d.lens, (s && s.lens) || {});
+    o.lens.persp = Object.assign({}, PERSP0, (s && s.lens && s.lens.persp) || {});
+    o.lens.persp.guides = (o.lens.persp.guides || []).slice(0, 8);
     o.masks = Array.isArray(s && s.masks) ? s.masks : [];
     o.spots = Array.isArray(s && s.spots) ? s.spots : [];
     o.curve = Object.assign({}, d.curve, (s && s.curve) || {});
@@ -75,6 +77,7 @@
     if (n.spots.length) return false;
     if (!['rgb', 'r', 'g', 'b'].every((c) => curveIsIdentity(n.curve[c]))) return false;
     if ([...n.hsl.hue, ...n.hsl.sat, ...n.hsl.lum].some((v) => v)) return false;
+    if (perspActive(n.lens.persp)) return false;
     return g.rot === 0 && !g.flip && g.angle === 0 && c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
   }
 
@@ -1139,6 +1142,13 @@
   function lensTables(lc, flags) {
     if (!lc) return null;
     const f = flags || {};
+    if (lc.lf) { // Objektivprofil (Lensfun) – Tabellen sind schon fertig umgerechnet
+      const L = lc.lf, n = L.n, one = () => new Float64Array(n).fill(1);
+      const useD = !!(f.dist && L.dist), useC = !!(f.ca && L.caR), useV = !!(f.vig && L.vig);
+      if (!useD && !useC && !useV) return null;
+      return { n, dist: useD ? Float64Array.from(L.dist) : one(), caR: useC ? Float64Array.from(L.caR) : one(), caB: useC ? Float64Array.from(L.caB) : one(),
+        vig: useV ? Float64Array.from(L.vig) : one(), useGeo: useD || useC, useVig: useV };
+    }
     const n = (lc.dist || lc.vig || lc.caR || []).length;
     if (n < 2) return null;
     const dist = new Float64Array(n).fill(1), caR = new Float64Array(n).fill(1), caB = new Float64Array(n).fill(1), vig = new Float64Array(n).fill(1);
@@ -1178,11 +1188,124 @@
    * Korrigiert Zeilen y0..y1 eines linearen RGB16-Bildes.
    * Liefert ein neues Uint16Array (Zeilen y0..y1).
    */
+  // ---------------------------------------------------------------- Perspektive
+  // Vorgabewerte: v/h = Kippung (−100…100), aspect = Seitenverhältnis (−100…100),
+  // scale = Zoom in %, rot/flip = Ausrichtung des Rahmens beim Bearbeiten,
+  // guides = Hilfslinien (normiert im unkorrigierten Bild)
+  const PERSP0 = { v: 0, h: 0, aspect: 0, scale: 100, rot: 0, flip: false, guides: [] };
+  function perspActive(pp) { return !!(pp && (pp.v || pp.h || pp.aspect || (pp.scale != null && pp.scale !== 100))); }
+  function m3mul(a, b) {
+    const o = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    return o;
+  }
+  function m3inv(m) {
+    const [a, b, c, d, e, f, g, h, i] = m;
+    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+    const det = a * A + b * B + c * C;
+    return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
+  }
+  const m3apply = (m, x, y, o) => { const z = m[6] * x + m[7] * y + m[8]; o[0] = (m[0] * x + m[1] * y + m[2]) / z; o[1] = (m[3] * x + m[4] * y + m[5]) / z; return o; };
+  // Quelle→Rahmen (nur 90°-Drehung/Spiegeln, mittig) als 3×3-Matrix
+  function orientMatrix(rot, flip) {
+    const r = ((((rot / 90) | 0) % 4) + 4) % 4, fx = flip ? -1 : 1;
+    const R = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]][r];
+    return [R[0] * fx, R[1], 0, R[2] * fx, R[3], 0, 0, 0, 1];
+  }
+  // Homographie (mittige Pixelkoordinaten) ohne Abdeckungs-Zoom, unkorrigiert → korrigiert
+  function perspRaw(w, h, pp) {
+    const f = 0.82 * Math.hypot(w, h), K = Math.PI / 180 * 30;
+    const tv = (pp.v || 0) / 100 * K, th = (pp.h || 0) / 100 * K;
+    const cv = Math.cos(tv), sv = Math.sin(tv), ch = Math.cos(th), sh = Math.sin(th);
+    const Rx = [1, 0, 0, 0, cv, -sv, 0, sv, cv], Ry = [ch, 0, sh, 0, 1, 0, -sh, 0, ch];
+    const Km = [f, 0, 0, 0, f, 0, 0, 0, 1], Ki = [1 / f, 0, 0, 0, 1 / f, 0, 0, 0, 1];
+    const kx = Math.pow(2, (pp.aspect || 0) / 300), A = [kx, 0, 0, 0, 1 / kx, 0, 0, 0, 1];
+    let Hf = m3mul(A, m3mul(Km, m3mul(m3mul(Rx, Ry), Ki)));
+    // Bildmitte bleibt in der Mitte
+    const c0 = m3apply(Hf, 0, 0, [0, 0]);
+    Hf = m3mul([1, 0, -c0[0], 0, 1, -c0[1], 0, 0, 1], Hf);
+    const M = orientMatrix(pp.rot || 0, !!pp.flip);
+    return m3mul(m3inv(M), m3mul(Hf, M));
+  }
+  // Faktor, mit dem das Ergebnis vergrößert werden muss, damit keine leeren Ränder bleiben
+  function perspCover(Hm, w, h) {
+    const o = [0, 0], Q = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => m3apply(Hm, x, y, [0, 0]));
+    let need = 0;
+    for (const [dx, dy] of [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]) {
+      let tMin = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const p = Q[i], q = Q[(i + 1) % 4], ex = q[0] - p[0], ey = q[1] - p[1];
+        const den = dx * ey - dy * ex; if (Math.abs(den) < 1e-12) continue;
+        const t = (p[0] * ey - p[1] * ex) / den, u = (p[0] * dy - p[1] * dx) / den;
+        if (t > 0 && u >= -1e-9 && u <= 1 + 1e-9) tMin = Math.min(tMin, t);
+      }
+      if (isFinite(tMin)) need = Math.max(need, 1 / tMin);
+    }
+    void o; return need || 1;
+  }
+  // Vollständige Homographie unkorrigiert → korrigiert (mit Abdeckung und Zoom)
+  function perspMatrix(w, h, pp) {
+    if (!perspActive(pp)) return null;
+    const Hm = perspRaw(w, h, pp);
+    const s = perspCover(Hm, w, h) * ((pp.scale == null ? 100 : pp.scale) / 100);
+    return m3mul([s, 0, 0, 0, s, 0, 0, 0, 1], Hm);
+  }
+  // Richtung einer Linie nach Korrektur im Rahmen (Grad gegen die Waagerechte)
+  function perspLineAngle(w, h, pp, line, angleDeg) {
+    const Hm = perspRaw(w, h, pp), M = orientMatrix(pp.rot || 0, !!pp.flip);
+    const T = m3mul(M, Hm), a = [0, 0], b = [0, 0];
+    m3apply(T, (line.a[0] - 0.5) * w, (line.a[1] - 0.5) * h, a);
+    m3apply(T, (line.b[0] - 0.5) * w, (line.b[1] - 0.5) * h, b);
+    return Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI + (angleDeg || 0);
+  }
+  // Geführt: Kippung und Winkel so bestimmen, dass die Hilfslinien senkrecht/waagerecht werden
+  function solvePerspective(w, h, pp, guides) {
+    const gs = (guides || []).filter((g) => g && g.a && g.b);
+    const nv = gs.filter((g) => g.t === 'v').length, nh = gs.length - nv;
+    const useV = nv >= 2, useH = nh >= 2;
+    const err = (x) => {
+      const q = Object.assign({}, pp, { v: useV ? x[0] : 0, h: useH ? x[1] : 0 });
+      let e = 0;
+      for (const g of gs) {
+        let a = perspLineAngle(w, h, q, g, x[2]) * Math.PI / 180;
+        const s = g.t === 'v' ? Math.cos(a) : Math.sin(a);
+        e += s * s;
+      }
+      return e + 1e-11 * (x[0] * x[0] + x[1] * x[1]) + 1e-10 * x[2] * x[2];
+    };
+    // Nelder-Mead in (v, h, Winkel)
+    const lim = (p) => [Math.max(-100, Math.min(100, p[0])), Math.max(-100, Math.min(100, p[1])), Math.max(-45, Math.min(45, p[2]))];
+    let P0 = null, best = [0, 0, 0];
+    for (let round = 0; round < 3; round++) {
+    const st = round === 0 ? 20 : 4 / round;
+    P0 = [best, [best[0] + st, best[1], best[2]], [best[0], best[1] + st, best[2]], [best[0], best[1], best[2] + st / 4]].map((p) => ({ p: lim(p), e: err(lim(p)) }));
+    for (let it = 0; it < 600; it++) {
+      P0.sort((a, b) => a.e - b.e);
+      if (P0[3].e - P0[0].e < 1e-16 && it > 40) break;
+      const c = [0, 1, 2].map((k) => (P0[0].p[k] + P0[1].p[k] + P0[2].p[k]) / 3);
+      const pt = (t) => lim(c.map((ck, k) => ck + t * (P0[3].p[k] - ck)));
+      const r = pt(-1), er = err(r);
+      if (er < P0[0].e) { const x = pt(-2), ex = err(x); P0[3] = ex < er ? { p: x, e: ex } : { p: r, e: er }; }
+      else if (er < P0[2].e) P0[3] = { p: r, e: er };
+      else {
+        const k = pt(er < P0[3].e ? -0.5 : 0.5), ek = err(k);
+        if (ek < Math.min(er, P0[3].e)) P0[3] = { p: k, e: ek };
+        else for (let i = 1; i < 4; i++) { const p = lim(P0[i].p.map((v, j) => (v + P0[0].p[j]) / 2)); P0[i] = { p, e: err(p) }; }
+      }
+    }
+    P0.sort((a, b) => a.e - b.e); best = P0[0].p;
+    }
+    const x = P0[0].p, rnd = (v) => Math.round(v * 10) / 10;
+    return { v: useV ? rnd(x[0]) : 0, h: useH ? rnd(x[1]) : 0, angle: rnd(x[2]), ok: P0[0].e < 1e-3 * Math.max(1, gs.length) };
+  }
+
   function correctLens(src, w, h, lc, flags, y0, y1) {
     y0 = y0 || 0; y1 = y1 == null ? h : y1;
     const T = lensTables(lc, flags);
+    const Hp = flags && perspMatrix(w, h, flags.persp), Hi = Hp ? m3inv(Hp) : null;
     const out = new Uint16Array((y1 - y0) * w * 3);
-    if (!T) { out.set(src.subarray(y0 * w * 3, y1 * w * 3)); return out; }
+    if (!T && !Hi) { out.set(src.subarray(y0 * w * 3, y1 * w * 3)); return out; }
+    if (!T) return warpOnly(src, w, h, Hi, y0, y1, out);
     const cx = w / 2, cy = h / 2, hd = Math.hypot(cx, cy), inv = 1 / hd;
     const sc = lensScale(T, w, h);
     const LN = 1024, rMax = 1.6;
@@ -1200,24 +1323,53 @@
       const top = a + (b - a) * fx, bot = c + (d - c) * fx;
       return top + (bot - top) * fy;
     };
+    const hp = [0, 0];
     for (let y = y0; y < y1; y++) {
-      const dy = y + 0.5 - cy;
       for (let x = 0; x < w; x++) {
-        const dx = x + 0.5 - cx;
-        const r = Math.sqrt(dx * dx + dy * dy) * inv;
+        let dx = x + 0.5 - cx, dy = y + 0.5 - cy;
         const j = ((y - y0) * w + x) * 3;
+        if (Hi) {
+          m3apply(Hi, dx, dy, hp); dx = hp[0]; dy = hp[1];
+          if (dx < -cx - 1 || dx > cx + 1 || dy < -cy - 1 || dy > cy + 1) { out[j] = out[j + 1] = out[j + 2] = 0; continue; }
+        }
+        const r = Math.sqrt(dx * dx + dy * dy) * inv;
         let R, G, B, rs = r;
-        if (T.useGeo) {
+        if (T.useGeo || Hi) {
+          if (!T.useGeo) { R = sample(cx + dx - 0.5, cy + dy - 0.5, 0); G = sample(cx + dx - 0.5, cy + dy - 0.5, 1); B = sample(cx + dx - 0.5, cy + dy - 0.5, 2); }
+          else {
           const d = look(tD, r), dr = d * look(tR, r), db = d * look(tB, r);
           G = sample(cx + dx * d - 0.5, cy + dy * d - 0.5, 1);
           R = sample(cx + dx * dr - 0.5, cy + dy * dr - 0.5, 0);
           B = sample(cx + dx * db - 0.5, cy + dy * db - 0.5, 2);
           rs = r * d;
+          }
         } else {
           const i = (y * w + x) * 3; R = src[i]; G = src[i + 1]; B = src[i + 2];
         }
         if (T.useVig) { const g = look(tV, rs); R *= g; G *= g; B *= g; }
         out[j] = R > 65535 ? 65535 : R + 0.5; out[j + 1] = G > 65535 ? 65535 : G + 0.5; out[j + 2] = B > 65535 ? 65535 : B + 0.5;
+      }
+    }
+    return out;
+  }
+
+  // Nur Perspektive (ohne Objektivdaten), bilinear
+  function warpOnly(src, w, h, Hi, y0, y1, out) {
+    const cx = w / 2, cy = h / 2, hp = [0, 0];
+    for (let y = y0; y < y1; y++) {
+      for (let x = 0; x < w; x++) {
+        m3apply(Hi, x + 0.5 - cx, y + 0.5 - cy, hp);
+        let fx = hp[0] + cx - 0.5, fy = hp[1] + cy - 0.5;
+        const j = ((y - y0) * w + x) * 3;
+        if (fx < -1.5 || fy < -1.5 || fx > w + 0.5 || fy > h + 0.5) { out[j] = out[j + 1] = out[j + 2] = 0; continue; }
+        if (fx < 0) fx = 0; else if (fx > w - 1) fx = w - 1;
+        if (fy < 0) fy = 0; else if (fy > h - 1) fy = h - 1;
+        const xi = fx | 0, yi = fy | 0, x1 = xi + 1 < w ? xi + 1 : xi, yb = yi + 1 < h ? yi + 1 : yi, ax = fx - xi, ay = fy - yi;
+        const i00 = (yi * w + xi) * 3, i10 = (yi * w + x1) * 3, i01 = (yb * w + xi) * 3, i11 = (yb * w + x1) * 3;
+        for (let k = 0; k < 3; k++) {
+          const t = src[i00 + k] + (src[i10 + k] - src[i00 + k]) * ax, b = src[i01 + k] + (src[i11 + k] - src[i01 + k]) * ax;
+          out[j + k] = t + (b - t) * ay + 0.5;
+        }
       }
     }
     return out;
@@ -1336,7 +1488,7 @@
     buildGuides, render, histogram,
     frameSize, coverScale, frameToSourceFn, applyGeometry, cropInSource,
     srgb8ToLinear16, srgb16ToLinear16, oetf, eotf,
-    lensTables, correctLens, autoSettings, noiseForIso,
+    lensTables, correctLens, perspActive, perspMatrix, perspRaw, solvePerspective, perspLineAngle, m3apply, m3inv, autoSettings, noiseForIso,
     MASK_ADJ, maskAdjDefaults, prepareMasks, maskWeights, encodeMaskGrid, decodeMaskGrid, sourceToFrameFn,
     detectSky, refineMask, displaySmall,
     curveFn, HSL_CENTERS, applySpots, findSpotSource, estimateSpot,

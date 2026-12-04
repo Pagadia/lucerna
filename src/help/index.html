@@ -18,6 +18,8 @@
   <a href="#masken">Masken</a>
   <a href="#retusche">Retusche</a>
   <a href="#zuschneiden">Zuschneiden</a>
+  <a href="#perspektive">Perspektive</a>
+  <a href="#objektiv">Objektivkorrektur</a>
   <a href="#vergleich">Vergleich</a>
   <a href="#export">Exportieren &amp; Speichern als</a>
   <a href="#zusammenfuehren">Fokus-Stacking &amp; HDR</a>
@@ -93,7 +95,7 @@
     <tr><td><b>Rauschen</b></td><td>Rauschreduzierung – siehe <a href="#rauschen">Rauschen &amp; Schärfen</a>.</td></tr>
     <tr><td><b>Gradationskurve</b></td><td>Kurve für RGB oder Rot/Grün/Blau einzeln, mit Vorlagen. Punkte ziehen, Doppelklick entfernt einen Punkt.</td></tr>
     <tr><td><b>Farbmischer (HSL)</b></td><td>Farbton, Sättigung und Helligkeit für acht Farbbereiche getrennt.</td></tr>
-    <tr><td><b>Objektivkorrektur</b></td><td>Verzeichnung, Vignettierung und Farbsäume mit den Daten, die die Kamera in die RAW-Datei schreibt.</td></tr>
+    <tr><td><b>Objektivkorrektur</b></td><td>Verzeichnung, Vignettierung und Farbsäume – mit den Daten aus der Kamera oder einem Objektivprofil (siehe unten).</td></tr>
     <tr><td><b>Details</b></td><td>Schärfen (Betrag, Radius).</td></tr>
     <tr><td><b>Effekte</b></td><td>Vignettierung (dunkle oder helle Bildecken).</td></tr>
   </table>
@@ -149,6 +151,29 @@
     <li><b>Seitenverhältnisse</b>: Frei, Original, 1:1, 3:2, 4:3, 16:9, <b>16:10</b> (Tablets, MacBook), <b>19,5:9</b> (aktuelle Smartphones) und 5:4. „⇄ Hoch/Quer“ dreht den Rahmen ins Hochformat – z.&nbsp;B. 9:19,5 für einen Handy-Sperrbildschirm.</li>
     <li><b>Ausrichten</b>: Regler „Winkel“ oder außerhalb des Rahmens ziehen. Die Ränder werden automatisch so beschnitten, dass keine leeren Ecken entstehen.</li>
     <li>90° drehen und spiegeln mit den Knöpfen darunter.</li>
+  </ul>
+</section>
+
+<section id="perspektive">
+  <h2>Perspektive – stürzende Linien</h2>
+  <figure><img src="img/persp.jpg" alt="Perspektive mit zwei Hilfslinien korrigiert"><figcaption>Zwei Hilfslinien an den Hauskanten – die Fassade steht gerade.</figcaption></figure>
+  <p>Wer ein Gebäude von unten fotografiert, bekommt Wände, die nach oben zusammenlaufen. Das Panel <b>Perspektive</b> richtet sie wieder auf.</p>
+  <ul>
+    <li><b>Geführt (empfohlen)</b>: „📐 Hilfslinien zeichnen“ oder <kbd>T</kbd>. Ziehe Linien entlang von Kanten, die in Wirklichkeit gerade sind – z.&nbsp;B. die linke und rechte Hauswand. Fast senkrechte Linien (orange) werden senkrecht, fast waagerechte (blau) waagerecht. Bis zu 4 Linien; Endpunkte lassen sich nachträglich verschieben, <kbd>Entf</kbd> entfernt die letzte. <kbd>Enter</kbd> beendet.</li>
+    <li>Eine Linie richtet nur den Winkel aus, zwei senkrechte korrigieren die stürzenden Linien, zwei waagerechte eine schräge Seitenansicht.</li>
+    <li><b>Manuell</b>: Regler <b>Vertikal</b> (Plus = oben breiter), <b>Horizontal</b>, <b>Seitenverhältnis</b> (wenn das Gebäude danach zu gestreckt wirkt) und <b>Skalieren</b>. Beim Ziehen zeigt ein Raster eine schnelle Vorschau, nach dem Loslassen wird das Foto genau berechnet.</li>
+    <li>Das Bild wird automatisch so vergrößert, dass keine leeren Ränder entstehen. Mit „Skalieren“ unter 100 holst du mehr vom Bild zurück (Ränder bleiben dann schwarz – ggf. zuschneiden).</li>
+  </ul>
+</section>
+
+<section id="objektiv">
+  <h2>Objektivkorrektur &amp; Objektivprofile</h2>
+  <ul>
+    <li>Sony-RAWs (und andere Kameras, die Korrekturdaten in die Datei schreiben) werden mit den <b>Daten aus der Kamera</b> korrigiert.</li>
+    <li>Für alle anderen RAWs sucht Lucerna automatisch ein passendes <b>Objektivprofil</b> aus der freien Lensfun-Datenbank (rund 1.500 Objektive von Canon, Nikon, Fujifilm, Sony, Sigma, Tamron, Panasonic, Olympus …).</li>
+    <li>Unter „Profil“ kannst du umschalten: <b>Automatisch</b>, <b>Keine Korrektur</b> oder <b>Profil wählen…</b> – mit Suche, z.&nbsp;B. „24-70“ oder „Sigma 35“. So lassen sich auch adaptierte oder manuelle Objektive korrigieren.</li>
+    <li>JPEGs aus der Kamera sind meist schon korrigiert; dort ist die Korrektur standardmäßig aus, ein Profil lässt sich aber von Hand wählen.</li>
+    <li>Die Häkchen schalten Verzeichnung, Vignettierung und Farbsäume einzeln. Ausgegraut = das Profil enthält dafür keine Daten.</li>
   </ul>
 </section>
 
@@ -248,6 +273,7 @@
     <tr><td><kbd>Strg</kbd>+<kbd>U</kbd></td><td>Auto</td></tr>
     <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Rückgängig / Wiederholen</td></tr>
     <tr><td><kbd>R</kbd></td><td>Zuschneiden &amp; Ausrichten</td></tr>
+    <tr><td><kbd>T</kbd></td><td>Perspektive – Hilfslinien zeichnen</td></tr>
     <tr><td><kbd>M</kbd> / <kbd>B</kbd></td><td>Masken / neue Pinselmaske</td></tr>
     <tr><td><kbd>O</kbd></td><td>Maske rot einblenden</td></tr>
     <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Pinsel bzw. Fleck kleiner / größer</td></tr>

@@ -107,6 +107,7 @@ function buildMenu() {
     item('Rauschen automatisch (nach ISO)', 'noiseAuto'),
     SEP,
     item('Zuschneiden & Ausrichten', 'crop', 'R'),
+    item('Perspektive – Hilfslinien', 'persp', 'T'),
     item('Masken', 'masks', 'M'),
     item('Retusche', 'spots', 'Q'),
     item('Weißabgleich-Pipette', 'wb', 'W'),
@@ -192,7 +193,7 @@ app.whenReady().then(() => {
     }
   });
 
-  const ALLOWED = ['status', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
+  const ALLOWED = ['status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
     'readSidecar', 'writeSidecar', 'saveEditedThumb', 'clearCache', 'loadPreview', 'loadRegion', 'getMetaBatch',
     'aiStatus', 'aiSubject', 'aiSky', 'moveFiles', 'restoreFiles', 'findCards', 'scanImport'];
   ipcMain.handle('lucerna', async (e, name, ...args) => {

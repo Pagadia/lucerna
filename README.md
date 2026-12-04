@@ -23,7 +23,8 @@ Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows, Mac und Linux 
 - RAW-Entwicklung über LibRaw, dazu JPEG, PNG, TIFF, WebP und weitere Bildformate
 - Belichtung, Kontrast, Lichter/Tiefen, Weißabgleich mit Pipette, Gradationskurve, Farbmischer (HSL), Dunst, Klarheit
 - Rauschreduzierung mit automatischer Einstellung nach ISO-Wert
-- Automatische Objektivkorrektur aus den Kameradaten (Verzeichnung, Vignettierung, Farbsäume)
+- Objektivkorrektur (Verzeichnung, Vignettierung, Farbsäume) aus den Kameradaten oder automatisch per Objektivprofil aus der Lensfun-Datenbank – rund 1.500 Objektive aller großen Hersteller, auch von Hand wählbar
+- **Perspektive**: stürzende Linien aufrichten, manuell per Regler oder geführt mit Hilfslinien
 - Auto-Korrektur per Knopfdruck
 - Masken: Pinsel (auch oval und drehbar), Verlauf, Radial
 - Lokale KI-Auswahl für Motiv und Himmel per Rahmen – läuft komplett auf dem eigenen PC, es werden keine Fotos ins Internet übertragen
@@ -103,6 +104,8 @@ Lucerna steht unter der [GNU General Public License v3.0](LICENSE).
 Du darfst das Programm frei nutzen, verändern und weitergeben. Wer es weitergibt oder verändert anbietet, muss den Quellcode ebenfalls unter der GPL-3.0 offenlegen.
 
 Der Name „Lucerna“ und das Logo sind nicht Teil der Lizenz.
+
+Die Objektivprofile stammen aus der [Lensfun](https://lensfun.github.io)-Datenbank (CC BY-SA 3.0).
 
 Verwendete Fremdkomponenten und deren Lizenzen: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 

@@ -9,10 +9,12 @@ Lucerna selbst steht unter der GNU General Public License v3.0. Folgende Kompone
 | ONNX Runtime (onnxruntime-node) | Ausführen des KI-Modells | MIT | https://github.com/microsoft/onnxruntime |
 | sharp / libvips | Bildverarbeitung | Apache 2.0 / LGPL 3.0 | https://sharp.pixelplumbing.com |
 | Electron | Programmgerüst | MIT | https://www.electronjs.org |
+| Lensfun-Datenbank (`src/backend/data/lensfun.json`) | Objektivprofile (Verzeichnung, Vignettierung, Farbsäume) | CC BY-SA 3.0 | https://lensfun.github.io |
 
 ## Hinweise
 
 - **LibRaw** wird als eigenständige Bibliothek (`libraw.dll`) mitgeliefert und nicht fest in Lucerna einkompiliert. Die vollständigen Lizenztexte liegen im Ordner `vendor/libraw/win` (`LICENSE.LGPL`, `LICENSE.CDDL`, `COPYRIGHT`). Der Quellcode von LibRaw ist unter https://www.libraw.org/download erhältlich.
+- **Lensfun**: Die Objektivprofile stammen aus der Lensfun-Datenbank (© Lensfun-Projekt und Mitwirkende, https://github.com/lensfun/lensfun, Lizenz CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/). Lucerna hat die XML-Dateien unverändert in ihren Werten in ein kompaktes JSON-Format umgewandelt (`src/backend/data/lensfun.json`); diese aufbereitete Datei steht ebenfalls unter CC BY-SA 3.0. Die Lensfun-Programmbibliothek selbst wird nicht verwendet.
 - **U²-Net** ist nicht Teil dieses Repositorys. Lucerna lädt das Modell erst nach Rückfrage herunter.
 - Die Lizenzen von Electron und Chromium werden vom Installer automatisch mitgeliefert (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
 - Alle übrigen npm-Pakete und ihre Lizenzen lassen sich mit `npx license-checker --production --summary` auflisten.

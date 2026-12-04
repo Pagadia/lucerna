@@ -10,8 +10,8 @@ Die Originalfotos werden dabei nie verändert.
 ------------------
 - macOS 12 (Monterey) oder neuer
 - Die passende Version für den Mac:
-    Apple-Chip (M1, M2, M3, M4 …):  Lucerna-1.8.3-arm64.dmg
-    Intel-Prozessor:                 Lucerna-1.8.3.dmg
+    Apple-Chip (M1, M2, M3, M4 …):  Lucerna-1.9.0-arm64.dmg
+    Intel-Prozessor:                 Lucerna-1.9.0.dmg
   Download: https://github.com/Pagadia/lucerna/releases/latest
   Welcher Chip verbaut ist, steht unter  > „Über diesen Mac“
   bei „Chip“ bzw. „Prozessor“.

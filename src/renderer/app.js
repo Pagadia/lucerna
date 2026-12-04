@@ -509,7 +509,7 @@ function modal(title, body, buttons, opts = {}) {
   return { close, root: m, foot };
 }
 
-const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt & Drehung', masken: 'Masken' };
+const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt, Drehung & Perspektive', masken: 'Masken' };
 function chooseGroups(title, defaults, cb) {
   const boxes = {};
   const body = el('div', null, el('p', { class: 'note' }, 'Welche Einstellungen sollen übernommen werden?'),
@@ -530,7 +530,11 @@ function copySettings(settings, isRaw) {
 }
 function mergeGroups(target, src, groups) {
   const out = JSON.parse(JSON.stringify(target));
+  const keepPersp = out.lens && out.lens.persp;
   for (const g of groups) for (const k of P.GROUPS[g]) out[k] = JSON.parse(JSON.stringify(src[k]));
+  // Perspektive gehört zur Geometrie, nicht zur Objektivkorrektur
+  if (out.lens && groups.includes('objektiv') && !groups.includes('geometrie')) out.lens.persp = keepPersp ? JSON.parse(JSON.stringify(keepPersp)) : undefined;
+  if (groups.includes('geometrie') && !groups.includes('objektiv') && src.lens) out.lens = Object.assign({}, out.lens || {}, { persp: JSON.parse(JSON.stringify(src.lens.persp || null)) });
   return out;
 }
 function pasteTo(paths) {
@@ -1140,7 +1144,7 @@ async function aboutDialog() {
     el('p', { class: 'note' }, 'Freie Software unter der GNU General Public License v3.0 (GPL-3.0). Quellcode: github.com/Pagadia/lucerna'),
     el('p', { class: 'note' }, 'Fotos werden ausschließlich auf diesem Rechner bearbeitet – nichts wird ins Internet übertragen. Nur das optionale KI-Modell für die Motivauswahl wird einmalig heruntergeladen.'),
     el('details', null, el('summary', null, 'Verwendete Bausteine'),
-      el('p', { class: 'note' }, 'Electron (MIT) · sharp/libvips (Apache 2.0 / LGPL) · LibRaw (LGPL 2.1 / CDDL) · ONNX Runtime (MIT) · U²-Net (Apache 2.0)')),
+      el('p', { class: 'note' }, 'Electron (MIT) · sharp/libvips (Apache 2.0 / LGPL) · LibRaw (LGPL 2.1 / CDDL) · ONNX Runtime (MIT) · U²-Net (Apache 2.0) · Objektivprofile: Lensfun-Datenbank (CC BY-SA 3.0)')),
     el('p', { class: 'note' }, 'RAW-Decoder: ' + (st.libraw ? 'LibRaw ' + (st.librawVersion || '') : 'nicht gefunden')));
   modal('Über Lucerna', body, [{ label: 'Schließen', primary: true }], { width: '440px' });
 }

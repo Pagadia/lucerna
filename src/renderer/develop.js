@@ -77,6 +77,7 @@ const Dev = (() => {
       const f0 = byPath(path);
       const lens0 = P.normalize(sc.settings, f0 ? f0.kind === 'raw' : false).lens;
       img = await api.loadPreview(path, lens0);
+      img._persp = clone(lens0.persp);
     } catch (e) {
       if (tok !== S.token) return;
       S.quick = null;
@@ -91,6 +92,7 @@ const Dev = (() => {
     if (!img.fullW) { img.fullW = img.w; img.fullH = img.h; }
     S.s = P.normalize(sc.settings, img.isRaw);
     S.lens = img.lens || { available: false };
+    S.imgPersp = img._persp || null; S.perspBase = null; S.perspLive = null;
     S.selMask = null; S.overlay = null;
     S.edited0 = !P.isDefault(S.s, img.isRaw);
     S.hist = [{ label: S.edited0 ? 'Gespeicherter Stand' : 'Original', s: clone(S.s) }]; S.hIdx = 0;
@@ -139,11 +141,15 @@ const Dev = (() => {
     const path = S.path, tok = S.token;
     showMsg('Wende Objektivkorrektur an…', 'warn');
     try {
+      const persp = clone(S.s.lens.persp || null);
       const img = await api.loadPreview(path, S.s.lens);
       if (tok !== S.token) return;
       img.fullW = img.fullW || img.w; img.fullH = img.fullH || img.h;
+      S.lens = img.lens || { available: false };
+      S.imgPersp = persp; S.perspBase = null; S.perspLive = null;
       installImage(img, 'i' + tok + '-' + Date.now());
       if (S.zoom) exitZoom(true);
+      syncLensPanel();
       hideMsg(); if (img.warning) showMsg(esc(img.warning), 'warn');
       updateOverlay(); renderNow();
     } catch (e) { showMsg('Fehler: ' + esc(e.message)); }
@@ -155,7 +161,7 @@ const Dev = (() => {
   function close() {
     flush();
     if (S.zoom) exitZoom(true);
-    setMaskMode(false); setSpotMode(false);
+    setMaskMode(false); setSpotMode(false); setPerspMode(false);
     S.cropMode = false; $('#btnCrop').classList.remove('on');
     const pc = $('#pn-crop'); if (pc) pc.classList.remove('open');
   }
@@ -228,7 +234,7 @@ const Dev = (() => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
     const im = S.img, sw = im.w, sh = im.h, g = S.s.geom;
-    const src = S.before ? S.beforeCanvas : S.showDraft ? S.draftCanvas : S.procCanvas;
+    const src = S.before ? S.beforeCanvas : S.perspLive ? S.perspLive : S.showDraft ? S.draftCanvas : S.procCanvas;
     const { W, H } = P.frameSize(sw, sh, g);
     const cr = g.crop;
     const vr = S.cropMode ? { x: 0, y: 0, w: W, h: H } : { x: cr.x * W, y: cr.y * H, w: cr.w * W, h: cr.h * H };
@@ -266,6 +272,7 @@ const Dev = (() => {
     if (S.maskMode && S.overlay && S.showOverlay && !S.before) ctx.drawImage(S.overlay, -sw / 2, -sh / 2, sw, sh);
     ctx.restore();
     if (S.cropMode) drawCropOverlay(ctx);
+    if ((S.perspMode || S.perspLive) && !S.before) drawPerspOverlay(ctx);
     if (S.maskMode && !S.before) drawMaskGizmos(ctx);
     if (S.spotMode && !S.before) drawSpotGizmos(ctx);
     scheduleDetail();
@@ -461,6 +468,7 @@ const Dev = (() => {
     { id: 'masks', title: 'Masken', custom: true },
     { id: 'spots', title: 'Retusche', custom: true },
     { id: 'crop', title: 'Zuschneiden & Ausrichten', custom: true },
+    { id: 'persp', title: 'Perspektive', custom: true },
     { id: 'lens', title: 'Objektivkorrektur', custom: true },
     { id: 'detail', title: 'Details', items: [
       { grp: 'Schärfen' },
@@ -491,6 +499,7 @@ const Dev = (() => {
       if (pnl.id === 'crop') buildCropPanel(body);
       else if (pnl.id === 'masks') buildMaskPanel(body);
       else if (pnl.id === 'lens') buildLensPanel(body);
+      else if (pnl.id === 'persp') buildPerspPanel(body);
       else if (pnl.id === 'curve') buildCurvePanel(body);
       else if (pnl.id === 'hsl') buildHslPanel(body);
       else if (pnl.id === 'spots') buildSpotPanel(body);
@@ -552,7 +561,7 @@ const Dev = (() => {
   function syncPanels() {
     if (!S.s) return;
     for (const sl of Object.values(sliders)) { const v = sl.get(); sl.set(v == null ? 0 : v); }
-    syncCropPanel(); drawCurve();
+    syncCropPanel(); syncPerspPanel(); drawCurve();
   }
   function resetPanel(pnl) {
     if (!S.img) return;
@@ -589,6 +598,7 @@ const Dev = (() => {
     if (on && S.zoom) exitZoom();
     if (on && S.maskMode) setMaskMode(false);
     if (on && S.spotMode) setSpotMode(false);
+    if (on && S.perspMode) setPerspMode(false);
     if (on !== S.cropMode) resetView();
     S.cropMode = on;
     $('#btnCrop').classList.toggle('on', on);
@@ -823,6 +833,7 @@ const Dev = (() => {
       if (S.wbPick) { pickWB(e); return; }
       if (S.spotMode) { spotMouse(e, 'down'); S.spotDown = true; return; }
       if (S.cropMode) { cropMouse(e, 'down'); return; }
+      if (S.perspMode) { perspMouse(e, 'down'); return; }
       if (S.maskMode) { if (maskMouse(e, 'down')) S.maskDown = true; return; }
       down = { x: e.clientX, y: e.clientY, moved: false, px: S.view.px, py: S.view.py };
     });
@@ -834,6 +845,7 @@ const Dev = (() => {
         drawView(); return;
       }
       if (S.cropMode) { cropMouse(e, drag ? 'move' : (e.target === c ? 'hover' : 'none')); return; }
+      if (S.perspMode) { perspMouse(e, e.target === c || pdrag ? 'move' : 'none'); return; }
       if (S.spotMode) { if (S.spotDown) spotMouse(e, 'move'); else if (e.target === c) spotMouse(e, 'hover'); else if (spotHover) { spotHover = null; drawView(); } return; }
       if (S.boxPick) { if (S.boxDown) boxPickMouse(e, 'move'); return; }
       if (S.maskMode) {
@@ -857,6 +869,7 @@ const Dev = (() => {
       if (S.spotMode) { if (S.spotDown) { S.spotDown = false; spotMouse(e, 'up'); } return; }
       if (S.boxPick) { if (S.boxDown) { S.boxDown = false; boxPickMouse(e, 'up'); } return; }
       if (S.maskMode) { if (S.maskDown) { S.maskDown = false; maskMouse(e, 'up'); } return; }
+      if (S.perspMode) { perspMouse(e, 'up'); return; }
       if (S.cropMode) {
         if (drag) {
           const changed = JSON.stringify(drag.crop) !== JSON.stringify(S.s.geom.crop) || drag.angle !== S.s.geom.angle;
@@ -946,7 +959,7 @@ const Dev = (() => {
   }
   function setSpotMode(on) {
     if (!S.img) on = false;
-    if (on) { if (S.cropMode) setCropMode(false); if (S.maskMode) setMaskMode(false); if (S.wbPick) setWbPick(false); }
+    if (on) { if (S.cropMode) setCropMode(false); if (S.maskMode) setMaskMode(false); if (S.wbPick) setWbPick(false); if (S.perspMode) setPerspMode(false); }
     S.spotMode = on;
     const pn = $('#pn-spots'); if (pn) pn.classList.toggle('open', on);
     $('#btnSpot').classList.toggle('on', on);
@@ -1285,6 +1298,7 @@ const Dev = (() => {
         { label: 'Masken', key: 'M', checked: S.maskMode, onclick: () => setMaskMode(!S.maskMode) },
         { label: 'Retusche', key: 'Q', checked: S.spotMode, onclick: () => setSpotMode(!S.spotMode) },
         { label: 'Zuschneiden & Ausrichten', key: 'R', checked: S.cropMode, onclick: () => setCropMode(!S.cropMode) },
+        { label: 'Perspektive – Hilfslinien', key: 'T', checked: S.perspMode, onclick: () => setPerspMode(!S.perspMode) },
         { label: 'Weißabgleich-Pipette', key: 'W', checked: S.wbPick, onclick: () => setWbPick(!S.wbPick) }
       ] },
       { label: 'Neue Maske', submenu: [
@@ -1361,26 +1375,273 @@ const Dev = (() => {
   // ---------------------------------------------------------- Objektivkorrektur
   const lensUI = {};
   function buildLensPanel(body) {
-    lensUI.info = el('p', { class: 'note', style: 'font-size:11.5px;color:#888;margin:2px 0 8px;line-height:1.45' });
+    lensUI.info = el('p', { class: 'note lens-info' });
+    lensUI.sel = el('select', { class: 'lens-sel', title: 'Woher die Korrekturdaten kommen' });
+    lensUI.sel.onchange = () => {
+      const v = lensUI.sel.value;
+      if (v === '__pick') { syncLensPanel(); lensPicker(); return; }
+      setLensProfile(v);
+    };
     const mk = (k, label) => {
       const cb = el('input', { type: 'checkbox' });
       cb.onchange = () => { if (!S.img) return; S.s.lens = Object.assign({}, S.s.lens, { [k]: cb.checked }); commit(label + (cb.checked ? ' an' : ' aus')); reloadForLens(); };
       lensUI[k] = cb;
       return el('label', { class: 'check' }, cb, label);
     };
-    body.append(lensUI.info, mk('dist', 'Verzeichnung korrigieren'), mk('vig', 'Vignettierung (Randabschattung) korrigieren'), mk('ca', 'Farbsäume (chromatische Aberration) entfernen'));
+    body.append(lensUI.info, el('div', { class: 'lens-row' }, el('span', null, 'Profil'), lensUI.sel),
+      mk('dist', 'Verzeichnung korrigieren'), mk('vig', 'Vignettierung (Randabschattung) korrigieren'), mk('ca', 'Farbsäume (chromatische Aberration) entfernen'));
+  }
+  function setLensProfile(v, name) {
+    if (!S.img) return;
+    S.s.lens = Object.assign({ dist: true, vig: true, ca: true }, S.s.lens, { profile: v });
+    if (v.includes('|')) S.s.lens.profileName = name || S.s.lens.profileName || v.replace('|', ' ');
+    else delete S.s.lens.profileName;
+    commit(v === 'auto' ? 'Objektivprofil automatisch' : v === 'none' ? 'Objektivkorrektur aus' : 'Objektivprofil: ' + (name || v.split('|')[1]));
+    reloadForLens();
+  }
+  function lensPicker() {
+    if (!S.img) return;
+    const L0 = S.lens || {}, m = (S.img && S.img.meta) || {};
+    const q = el('input', { type: 'search', placeholder: 'Suchen, z. B. 24-70 oder Sigma 35', style: 'width:100%' });
+    const list = el('div', { class: 'list lens-list' });
+    const hint = el('p', { class: 'note', style: 'margin:6px 0 0' },
+      (m.lens ? 'Objektiv laut Aufnahmedaten: ' + m.lens + '. ' : 'Keine Objektivangabe in der Datei (z. B. manuelles oder adaptiertes Objektiv). ') +
+      'Passende Profile für dein Kamerasystem stehen oben. Profile: Lensfun-Datenbank (CC BY-SA).');
+    let t = null, dlg = null;
+    const load = async () => {
+      const res = await api.lensSearch(q.value.trim(), S.path).catch(() => []);
+      list.innerHTML = '';
+      if (!res.length) { list.append(el('div', { class: 'note', style: 'padding:8px' }, 'Kein Profil gefunden.')); return; }
+      for (const r of res) {
+        const cur = S.s.lens && S.s.lens.profile === r.id;
+        list.append(el('div', { class: 'item' + (cur ? ' sel' : ''), title: r.what, onclick: () => { dlg.close(); setLensProfile(r.id, r.name); } },
+          el('span', null, r.name), el('span', { class: 'note' }, r.mount)));
+      }
+    };
+    q.oninput = () => { clearTimeout(t); t = setTimeout(load, 150); };
+    dlg = modal('Objektivprofil wählen', el('div', null, q, list, hint), [
+      { label: 'Automatisch', onclick: (close) => { close(); setLensProfile('auto'); } },
+      { label: 'Abbrechen', primary: true }], { width: '560px' });
+    if (L0.suggestion) q.value = '';
+    load(); setTimeout(() => q.focus(), 50);
   }
   function syncLensPanel() {
     if (!lensUI.info) return;
     const L0 = S.lens || {}, f = byPath(S.path) || {}, m = (S.img && S.img.meta) || f.meta || {};
-    lensUI.info.textContent = L0.available
-      ? 'Korrekturdaten aus der Kamera' + (m.lens ? ' für ' + m.lens : '') + '.'
-      : (S.img && !S.img.isRaw ? 'Keine Korrekturdaten. JPEGs aus der Kamera sind meist schon korrigiert.' : 'Diese Datei enthält keine Objektiv-Korrekturdaten.');
+    const prof = (S.s && S.s.lens && S.s.lens.profile) || 'auto';
+    let txt;
+    if (prof === 'none') txt = 'Objektivkorrektur ausgeschaltet.';
+    else if (L0.source === 'camera') txt = 'Korrekturdaten aus der Kamera' + (m.lens ? ' für ' + m.lens : '') + '.';
+    else if (L0.source === 'lensfun') txt = 'Objektivprofil: ' + L0.name + (prof === 'auto' ? ' (automatisch erkannt)' : '') + '.';
+    else if (S.img && !S.img.isRaw) txt = 'JPEGs aus der Kamera sind meist schon korrigiert. Bei Bedarf ein Profil wählen.';
+    else txt = (m.lens ? 'Kein passendes Profil für „' + m.lens + '“ gefunden.' : 'Keine Objektivangabe in der Datei.') + ' Profil von Hand wählen?';
+    lensUI.info.textContent = txt;
+    // Auswahlliste
+    const sel = lensUI.sel; sel.innerHTML = '';
+    const auto = 'Automatisch' + (L0.camera ? ' (Kameradaten)' : L0.suggestion ? ' (' + L0.suggestion.name + ')' : '');
+    sel.append(el('option', { value: 'auto' }, auto), el('option', { value: 'none' }, 'Keine Korrektur'));
+    if (prof.includes('|')) sel.append(el('option', { value: prof }, (S.s.lens.profileName || prof.replace('|', ' '))));
+    sel.append(el('option', { value: '__pick' }, 'Profil wählen…'));
+    sel.value = prof;
+    sel.disabled = !S.img;
     for (const k of ['dist', 'vig', 'ca']) {
       lensUI[k].checked = !!(S.s && S.s.lens && S.s.lens[k]);
       lensUI[k].disabled = !L0[k];
       lensUI[k].parentNode.style.opacity = L0[k] ? 1 : 0.45;
     }
+  }
+
+  // ---------------------------------------------------------- Perspektive
+  const perspUI = {};
+  const pp = () => (S.s && S.s.lens && S.s.lens.persp) || { v: 0, h: 0, aspect: 0, scale: 100, guides: [] };
+  let pdrag = null, phover = null;
+  function buildPerspPanel(body) {
+    const hook = (range, row) => {
+      const done = () => finishPersp();
+      range.addEventListener('change', done);
+      row.querySelector('input.num').addEventListener('change', done);
+      range.addEventListener('dblclick', done);
+      row.querySelector('label').addEventListener('dblclick', done);
+    };
+    const item = (k, label, min, max, def) => buildItem({ key: 'p.' + k, k, label, min, max, local: true, after: hook,
+      def: () => def, get: () => (pp()[k] == null ? def : pp()[k]),
+      put: (v) => { if (!S.img) return; setPP({ [k]: v }); livePersp(); } });
+    perspUI.btn = el('button', { class: 'mini-tool', title: 'Hilfslinien entlang von Kanten ziehen, die senkrecht oder waagerecht sein sollen', onclick: () => setPerspMode(!S.perspMode) }, '📐 Hilfslinien zeichnen');
+    perspUI.info = el('p', { class: 'note persp-info' });
+    body.append(
+      el('div', { class: 'grp' }, 'Manuell'),
+      item('v', 'Vertikal', -100, 100, 0), item('h', 'Horizontal', -100, 100, 0),
+      item('aspect', 'Seitenverhältnis', -100, 100, 0), item('scale', 'Skalieren', 50, 150, 100),
+      el('div', { class: 'grp' }, 'Geführt'),
+      el('div', { class: 'crop-tools' }, perspUI.btn,
+        el('button', { title: 'Zuletzt gezeichnete Hilfslinie entfernen (Entf)', onclick: () => removeGuide() }, 'Linie entfernen')),
+      perspUI.info,
+      el('div', { class: 'crop-tools' }, el('button', { title: 'Perspektive und Hilfslinien zurücksetzen', onclick: resetPersp }, 'Perspektive zurücksetzen')));
+    syncPerspPanel();
+  }
+  function syncPerspPanel() {
+    if (!perspUI.info) return;
+    const n = pp().guides.length;
+    perspUI.btn.classList.toggle('on', !!S.perspMode);
+    perspUI.info.textContent = S.perspMode
+      ? 'Ziehe bis zu 4 Linien an Kanten, die gerade stehen sollen (z. B. Hauswand, Türrahmen, Horizont). Fast senkrechte Linien werden senkrecht, fast waagerechte waagerecht. Endpunkte lassen sich verschieben. Enter = fertig.'
+      : n ? n + (n === 1 ? ' Hilfslinie' : ' Hilfslinien') + ' gesetzt.' : 'Zwei senkrechte Linien richten stürzende Linien auf, zwei waagerechte die Seitenansicht.';
+  }
+  function setPP(o) {
+    S.s.lens = Object.assign({}, S.s.lens, { persp: Object.assign({}, pp(), o, { rot: S.s.geom.rot, flip: !!S.s.geom.flip }) });
+  }
+  function finishPersp(label) {
+    if (!S.img) return;
+    const q = pp();
+    commit(label || ('Perspektive ' + [q.v ? 'V ' + nf(q.v, 0) : '', q.h ? 'H ' + nf(q.h, 0) : '', q.aspect ? 'Verh. ' + nf(q.aspect, 0) : '', q.scale !== 100 ? nf(q.scale, 0) + ' %' : ''].filter(Boolean).join(', ')).trim());
+    reloadForLens();
+  }
+  function resetPersp() {
+    if (!S.img) return;
+    S.s.lens = Object.assign({}, S.s.lens, { persp: { v: 0, h: 0, aspect: 0, scale: 100, rot: 0, flip: false, guides: [] } });
+    syncPanels(); syncPerspPanel(); finishPersp('Perspektive zurückgesetzt');
+  }
+  // Live-Vorschau beim Ziehen: das angezeigte Bild in kleiner Auflösung neu verzerren
+  function curH() { return S.img ? P.perspMatrix(S.img.w, S.img.h, S.imgPersp) : null; }
+  function livePersp() {
+    if (!S.img || !S.procCanvas) return;
+    const w = S.img.w, h = S.img.h;
+    if (!S.perspBase) {
+      const k = Math.min(1, 1000 / Math.max(w, h)), lw = Math.max(1, Math.round(w * k)), lh = Math.max(1, Math.round(h * k));
+      const c = document.createElement('canvas'); c.width = lw; c.height = lh;
+      const x = c.getContext('2d'); x.drawImage(S.showDraft ? S.draftCanvas : S.procCanvas, 0, 0, lw, lh);
+      const out = document.createElement('canvas'); out.width = lw; out.height = lh;
+      S.perspBase = { src: x.getImageData(0, 0, lw, lh), lw, lh, k, out, img: out.getContext('2d').createImageData(lw, lh) };
+    }
+    const B = S.perspBase, Hn = P.perspMatrix(w, h, pp()), Ho = curH();
+    const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    // neuer Ausgabepunkt → unkorrigiert → alter Ausgabepunkt (= angezeigtes Bild)
+    const T = mul3(Ho || I, Hn ? P.m3inv(Hn) : I);
+    const sd = B.src.data, od = B.img.data, lw = B.lw, lh = B.lh, k = B.k, cx = w / 2, cy = h / 2, q = [0, 0];
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+      P.m3apply(T, (x + 0.5) / k - cx, (y + 0.5) / k - cy, q);
+      const sx = Math.floor((q[0] + cx) * k), sy = Math.floor((q[1] + cy) * k), j = (y * lw + x) * 4;
+      if (sx < 0 || sy < 0 || sx >= lw || sy >= lh) { od[j] = od[j + 1] = od[j + 2] = 0; od[j + 3] = 255; continue; }
+      const i = (sy * lw + sx) * 4; od[j] = sd[i]; od[j + 1] = sd[i + 1]; od[j + 2] = sd[i + 2]; od[j + 3] = 255;
+    }
+    B.out.getContext('2d').putImageData(B.img, 0, 0);
+    S.perspLive = B.out;
+    drawView();
+  }
+  function mul3(a, b) {
+    const o = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    return o;
+  }
+  function setPerspMode(on) {
+    if (!S.img) on = false;
+    if (on) { if (S.cropMode) setCropMode(false); if (S.maskMode) setMaskMode(false); if (S.spotMode) setSpotMode(false); if (S.wbPick) setWbPick(false); if (S.zoom) exitZoom(); }
+    S.perspMode = on; pdrag = null; phover = null;
+    if (on) { const pn = $('#pn-persp'); if (pn) pn.classList.add('open'); }
+    $('#stage').classList.toggle('picking', on);
+    $('#stage').classList.toggle('zoomable', !on && !S.cropMode && !S.maskMode);
+    syncPerspPanel(); drawView();
+  }
+  // Hilfslinien liegen normiert im unkorrigierten Bild; Umrechnung über die Perspektive des angezeigten Bildes
+  function guideToScreen(p) {
+    const w = S.img.w, h = S.img.h, H = curH(), q = [(p[0] - 0.5) * w, (p[1] - 0.5) * h];
+    if (H) P.m3apply(H, q[0], q[1], q);
+    return src2screen(q[0] / w + 0.5, q[1] / h + 0.5);
+  }
+  function screenToGuide(sx, sy) {
+    const w = S.img.w, h = S.img.h, H = curH();
+    const [u, v] = screen2src(sx, sy), q = [(u - 0.5) * w, (v - 0.5) * h];
+    if (H) P.m3apply(P.m3inv(H), q[0], q[1], q);
+    return [q[0] / w + 0.5, q[1] / h + 0.5];
+  }
+  function drawPerspOverlay(ctx) {
+    const v = S.vt; if (!v) return;
+    const d = v.dpr, c = S.cropMode ? { x: 0, y: 0, w: 1, h: 1 } : S.s.geom.crop;
+    const [x0, y0] = f2s(c.x * v.W, c.y * v.H), [x1, y1] = f2s((c.x + c.w) * v.W, (c.y + c.h) * v.H);
+    ctx.save();
+    // Raster
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
+    const n = 8;
+    ctx.beginPath();
+    for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.stroke();
+    if (S.perspMode) {
+      const gs = pp().guides.slice();
+      if (pdrag && pdrag.isNew) gs.push(pdrag.g);
+      gs.forEach((g, i) => {
+        const a = guideToScreen(g.a), b = guideToScreen(g.b);
+        const vert = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]);
+        const col = vert ? '#e9a640' : '#58b4ff';
+        ctx.lineWidth = 2 * d; ctx.strokeStyle = col;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        for (const [p, end] of [[a, 'a'], [b, 'b']]) {
+          const hov = phover && phover.i === i && phover.end === end;
+          ctx.beginPath(); ctx.arc(p[0], p[1], (hov ? 7 : 5) * d, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2 * d; ctx.stroke();
+        }
+      });
+    }
+    ctx.restore();
+  }
+  function hitGuide(sx, sy) {
+    const gs = pp().guides, r = 9 * (S.vt ? S.vt.dpr : 1);
+    for (let i = gs.length - 1; i >= 0; i--) for (const end of ['a', 'b']) {
+      const p = guideToScreen(gs[i][end]);
+      if (Math.hypot(p[0] - sx, p[1] - sy) <= r) return { i, end };
+    }
+    return null;
+  }
+  function perspMouse(e, type) {
+    if (!S.vt) return;
+    const c = canvas(), r = c.getBoundingClientRect(), dpr = S.vt.dpr;
+    const sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
+    if (type === 'down') {
+      const hit = hitGuide(sx, sy);
+      if (hit) { const g = clone(pp().guides[hit.i]); pdrag = { i: hit.i, end: hit.end, g, isNew: false, sx, sy }; return; }
+      if (pp().guides.length >= 4) { toast('Höchstens 4 Hilfslinien. Mit Entf die letzte entfernen.', 2500); return; }
+      const p = screenToGuide(sx, sy);
+      pdrag = { isNew: true, end: 'b', g: { t: 'v', a: p, b: p.slice() }, sx, sy };
+      drawView(); return;
+    }
+    if (type === 'move') {
+      if (!pdrag) { const h = hitGuide(sx, sy); if (JSON.stringify(h) !== JSON.stringify(phover)) { phover = h; c.style.cursor = h ? 'move' : ''; drawView(); } return; }
+      pdrag.g[pdrag.end] = screenToGuide(sx, sy);
+      if (!pdrag.isNew) { const gs = pp().guides.slice(); gs[pdrag.i] = pdrag.g; S.s.lens.persp = Object.assign({}, pp(), { guides: gs }); }
+      drawView(); return;
+    }
+    if (type === 'up') {
+      if (!pdrag) return;
+      const D = pdrag; pdrag = null;
+      const a = guideToScreen(D.g.a), b = guideToScreen(D.g.b);
+      const tiny = Math.hypot(b[0] - a[0], b[1] - a[1]) < 20 * dpr;
+      if (D.isNew && tiny) { drawView(); return; }
+      if (!D.isNew && Math.hypot(sx - D.sx, sy - D.sy) < 2) { drawView(); return; } // nur angeklickt
+      const gs = pp().guides.slice();
+      if (D.isNew) gs.push(D.g); else if (tiny) gs.splice(D.i, 1); else gs[D.i] = D.g;
+      applyGuides(gs);
+    }
+  }
+  function removeGuide() {
+    if (!S.img) return;
+    const gs = pp().guides.slice(); if (!gs.length) return;
+    gs.pop(); applyGuides(gs, 'Hilfslinie entfernt');
+  }
+  // Richtung jeder Linie (im Rahmen, wie gezeichnet) bestimmen und Kippung + Winkel berechnen
+  function applyGuides(gs, label) {
+    const w = S.img.w, h = S.img.h;
+    for (const g of gs) {
+      const a = guideToScreen(g.a), b = guideToScreen(g.b);
+      g.t = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) ? 'v' : 'h';
+    }
+    const base = Object.assign({}, pp(), { rot: S.s.geom.rot, flip: !!S.s.geom.flip, guides: gs });
+    let res = { v: base.v, h: base.h, angle: S.s.geom.angle };
+    if (gs.length) res = P.solvePerspective(w, h, base, gs);
+    S.s.lens = Object.assign({}, S.s.lens, { persp: Object.assign(base, { v: res.v, h: res.h }) });
+    if (gs.length) S.s.geom.angle = res.angle;
+    syncPanels(); syncPerspPanel();
+    livePersp();
+    if (gs.length && res.ok === false) toast('Die Linien passen nicht ganz zusammen – Ergebnis ist ein Kompromiss.', 3000);
+    finishPersp(label || 'Perspektive geführt (' + gs.length + (gs.length === 1 ? ' Linie)' : ' Linien)'));
   }
 
   // ---------------------------------------------------------- Masken
@@ -1492,6 +1753,7 @@ const Dev = (() => {
     if (!S.img) on = false;
     if (on && S.cropMode) setCropMode(false);
     if (on && S.spotMode) setSpotMode(false);
+    if (on && S.perspMode) setPerspMode(false);
     if (on && S.zoom) exitZoom();
     if (!on && S.boxPick) endBoxPick();
     S.maskMode = on;
@@ -1975,9 +2237,12 @@ const Dev = (() => {
     if (S.boxPick && k === 'Enter') { finishBoxPick(null); return; }
     if (k === 'Escape' && S.wbPick) { setWbPick(false); return; }
     if (k === 'Escape' && S.spotMode) { setSpotMode(false); return; }
+    if ((k === 'Escape' || k === 'Enter') && S.perspMode) { setPerspMode(false); return; }
+    if ((k === 'Delete' || k === 'Backspace') && S.perspMode) { removeGuide(); return; }
     if (k === 'Escape' || (k === 'Enter' && S.cropMode)) { if (S.cropMode) setCropMode(false); else if (S.maskMode) setMaskMode(false); else if (S.view.z > 1.0001) { resetView(); drawView(); } return; }
     if (k === '+' || k === '-') { const c = canvas(); zoomAt(c.width / 2, c.height / 2, S.view.z * (k === '+' ? 1.4 : 1 / 1.4)); return; }
     if (k.toLowerCase() === 'r') { setCropMode(!S.cropMode); return; }
+    if (k.toLowerCase() === 't') { setPerspMode(!S.perspMode); return; }
     if (k.toLowerCase() === 'm') { setMaskMode(!S.maskMode); return; }
     if (k.toLowerCase() === 'j') { toggleClip(); return; }
     if (k.toLowerCase() === 'q') { setSpotMode(!S.spotMode); return; }
@@ -2028,6 +2293,7 @@ const Dev = (() => {
       case 'auto': runAuto(); break;
       case 'noiseAuto': runNoiseAuto(); break;
       case 'crop': setCropMode(!S.cropMode); break;
+      case 'persp': setPerspMode(!S.perspMode); break;
       case 'masks': setMaskMode(!S.maskMode); break;
       case 'spots': setSpotMode(!S.spotMode); break;
       case 'wb': setWbPick(!S.wbPick); break;
