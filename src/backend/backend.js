@@ -16,6 +16,7 @@ const P = require('../shared/pipeline');
 const ai = require('./ai');
 const merge = require('./merge');
 const lensfun = require('./lensfun');
+const thumbs = require('./thumbs');
 
 sharp.cache({ memory: 200, files: 0, items: 50 });
 
@@ -36,7 +37,10 @@ function init(opts = {}) {
   raw.configure({ resourcesDir: opts.resourcesDir });
   const st = readSettingsSync();
   if (st.dcrawPath) raw.configure({ dcrawPath: st.dcrawPath });
+  // Miniaturen: im Programm über einen eigenen Hilfsprozess (main.js), sonst direkt hier
+  if (opts.thumbRenderer) thumbRenderer = opts.thumbRenderer;
 }
+let thumbRenderer = (file, out, big) => thumbs.renderThumb(file, out, big);
 
 const extOf = (f) => path.extname(f).slice(1).toLowerCase();
 const kindOf = (f) => { const e = extOf(f); return raw.RAW_EXT.has(e) ? 'raw' : IMG_EXT.has(e) ? 'image' : null; };
@@ -223,10 +227,11 @@ const ORIENT = {
 
 const thumbJobs = new Map();
 let thumbRunning = 0; const thumbQueue = [];
+const THUMB_PARALLEL = process.platform === 'linux' ? 2 : 4;
 function thumbLimit(fn) {
   return new Promise((res, rej) => {
     const go = () => { thumbRunning++; fn().then(res, rej).finally(() => { thumbRunning--; const n = thumbQueue.pop(); if (n) n(); }); };
-    if (thumbRunning < 4) go(); else thumbQueue.push(go); // neueste Anfrage zuerst (sichtbare Bilder)
+    if (thumbRunning < THUMB_PARALLEL) go(); else thumbQueue.push(go); // neueste Anfrage zuerst (sichtbare Bilder)
   });
 }
 async function getThumbFile(file, opts = {}) {
@@ -243,25 +248,8 @@ async function getThumbFile(file, opts = {}) {
   const out = path.join(cacheDir, key + (big ? '-b.jpg' : '.jpg'));
   if (fs.existsSync(out)) return out;
   if (thumbJobs.has(out)) return thumbJobs.get(out);
-  const long = big ? PREVIEW_LONG : THUMB_LONG;
   const job = thumbLimit(async () => {
-    let img;
-    if (kindOf(file) === 'raw') {
-      const info = await exif.readFileInfoAsync(file);
-      const pv = big ? info.previews[0] : exif.thumbPreview(info.previews);
-      if (pv) {
-        img = sharp(await exif.readPreviewJpegAsync(file, pv));
-        img = (ORIENT[info.meta.orientation] || ORIENT[1])(img);
-      } else {
-        const d = await raw.decode(file, 'half');
-        img = sharp(d.data, { raw: { width: d.w, height: d.h, channels: 3 } }).toColourspace('rgb16').gamma(1, 2.2);
-      }
-    } else {
-      img = sharp(file, { animated: false, limitInputPixels: false }).rotate();
-    }
-    await img.resize(long, long, { fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' }).toColourspace('srgb').jpeg({ quality: big ? 88 : 82 }).toFile(out + '.tmp');
-    await fsp.rename(out + '.tmp', out);
+    await thumbRenderer(file, out, !!big, { dcrawPath: readSettingsSync().dcrawPath || '' });
     return out;
   }).finally(() => thumbJobs.delete(out));
   thumbJobs.set(out, job);

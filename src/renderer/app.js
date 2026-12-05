@@ -689,6 +689,15 @@ api.on('export-progress', (p) => exportListener && exportListener(p));
 async function openSettings() {
   const st = await api.status();
   L.status = st;
+  const gpu = await api.gpuState();
+  const gpuOff = el('input', { type: 'checkbox' }); gpuOff.checked = !!gpu.setting;
+  gpuOff.onchange = async () => {
+    L.settings = await api.saveSettings({ gpuOff: gpuOff.checked });
+    modal('Neu starten?', el('p', null, 'Die Änderung wirkt nach einem Neustart von Lucerna.'), [
+      { label: 'Später' },
+      { label: 'Jetzt neu starten', primary: true, onclick: () => api.restartApp() }
+    ]);
+  };
   const artist = el('input', { type: 'text', value: L.settings.artist || '', placeholder: 'z. B. Daniel Grüssing' });
   const copyright = el('input', { type: 'text', value: L.settings.copyright || '', placeholder: '© 2026 Daniel Grüssing' });
   const libState = st.libraw
@@ -702,6 +711,12 @@ async function openSettings() {
         L.settings.dcrawPath ? el('button', { onclick: async () => { L.settings = await api.saveSettings({ dcrawPath: '' }); dlg.close(); openSettings(); } }, 'Automatisch suchen') : null)),
     el('fieldset', null, el('legend', null, 'Beim Export eintragen'),
       el('label', { class: 'field' }, 'Fotograf', artist), el('label', { class: 'field' }, 'Copyright', copyright)),
+    el('fieldset', null, el('legend', null, 'Fehlersuche'),
+      el('label', { class: 'check' }, gpuOff, 'Grafikbeschleunigung ausschalten'),
+      el('p', { class: 'note' }, 'Hilft bei Abstürzen oder Darstellungsfehlern, z. B. unter Linux mit DisplayLink-Dockingstation oder älteren Grafiktreibern.' +
+        (gpu.switch ? ' (Derzeit per Startoption --disable-gpu ausgeschaltet.)' : '')),
+      el('div', { class: 'row gap', style: 'margin:8px 0' }, el('button', { onclick: () => api.openLogs() }, 'Protokoll-Ordner öffnen')),
+      el('p', { class: 'note' }, 'Bei Problemen die Datei „lucerna.log“ aus diesem Ordner mitschicken. Sie enthält keine Fotos, nur technische Angaben und Dateinamen.')),
     el('fieldset', null, el('legend', null, 'Speicher'),
       el('p', { class: 'note' }, 'Bearbeitungen und Bewertungen liegen als kleine Datei „Name.ARW.lucerna.json“ neben jedem Foto. Die Originale werden nie verändert.'),
       el('div', { class: 'row gap', style: 'margin-bottom:8px' }, el('button', { onclick: async () => { const n = await api.clearCache(); toast(n + ' Vorschaubilder gelöscht'); L.files.forEach((f) => (f.thumbVer = 'c' + Date.now())); renderGrid(); } }, 'Vorschau-Speicher leeren'))),
@@ -1193,6 +1208,10 @@ function bindKeys() {
 }
 
 // ------------------------------------------------------------------ Start
+// Fehler der Oberfläche ins Protokoll schreiben (Fehlersuche)
+window.addEventListener('error', (e) => { api.logLine('error', (e.message || 'Fehler') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+window.addEventListener('unhandledrejection', (e) => { const r = e.reason; api.logLine('warn', 'Promise: ' + ((r && r.message) || r)); });
+
 async function init() {
   $$('.modules button').forEach((b) => b.addEventListener('click', () => switchModule(b.dataset.mod)));
   $('#btnOpen').onclick = pickAndOpen;

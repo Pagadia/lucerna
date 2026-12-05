@@ -4,9 +4,33 @@
  * Electron-Hauptprozess
  * © Daniel Grüssing
  */
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, Menu, utilityProcess, crashReporter } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const log = require('./src/backend/log');
+
+// ------------------------------------------------------------ Absturzschutz & Protokoll (ab 1.9.1)
+// Muss vor „ready“ laufen: Protokoll, lokale Absturzberichte (werden nirgendwo hochgeladen)
+// und auf Wunsch Start ohne Grafikbeschleunigung.
+log.init(app.getPath('userData'));
+try { crashReporter.start({ uploadToServer: false, compress: true }); } catch (_) {}
+function readSettingsEarly() {
+  try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')); } catch (_) { return {}; }
+}
+function writeSettingsEarly(patch) {
+  const f = path.join(app.getPath('userData'), 'settings.json');
+  const s = Object.assign(readSettingsEarly(), patch);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, JSON.stringify(s, null, 2));
+}
+const GPU_OFF = !!readSettingsEarly().gpuOff || app.commandLine.hasSwitch('disable-gpu');
+if (readSettingsEarly().gpuOff) app.disableHardwareAcceleration();
+log.info(`Start Lucerna ${app.getVersion()} · Electron ${process.versions.electron} · ${process.platform} ${os.release()} · ${os.cpus().length} Kerne · ${Math.round(os.totalmem() / 1073741824)} GB RAM` +
+  (process.platform === 'linux' ? ` · ${process.env.XDG_SESSION_TYPE || '?'} · ${process.env.XDG_CURRENT_DESKTOP || '?'}` : '') +
+  (GPU_OFF ? ' · Grafikbeschleunigung AUS' : ''));
+process.on('uncaughtException', (err) => { log.error('Unerwarteter Fehler im Hauptprozess: ' + ((err && err.stack) || err)); });
+process.on('unhandledRejection', (err) => { log.warn('Nicht abgefangener Fehler: ' + ((err && err.stack) || err)); });
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -17,6 +41,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 let backend;
 let win;
+let thumbHost = null;
 const SRC = path.join(__dirname, 'src');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
@@ -58,7 +83,46 @@ function createWindow() {
   // Links nie im Programmfenster öffnen
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://lucerna/')) e.preventDefault(); });
+  // Stürzt die Oberfläche ab, wird sie neu geladen statt schwarz/weiß stehen zu bleiben
+  win.webContents.on('render-process-gone', (e, details) => onRendererGone(win, details));
+  win.webContents.on('unresponsive', () => log.warn('Oberfläche reagiert nicht'));
+  win.webContents.on('responsive', () => log.info('Oberfläche reagiert wieder'));
 }
+
+let rendererCrashes = [];
+function onRendererGone(w, details) {
+  log.error(`Oberfläche abgestürzt: ${details.reason} (Code ${details.exitCode})`);
+  if (details.reason === 'clean-exit' || !w || w.isDestroyed()) return;
+  const now = Date.now();
+  rendererCrashes = rendererCrashes.filter((t) => now - t < 120000).concat(now);
+  if (rendererCrashes.length <= 2) { setTimeout(() => { if (!w.isDestroyed()) w.webContents.reload(); }, 400); return; }
+  const r = dialog.showMessageBoxSync(w, {
+    type: 'error', title: 'Lucerna', message: 'Die Anzeige von Lucerna ist mehrfach abgestürzt.',
+    detail: (GPU_OFF ? '' : 'Häufige Ursache unter Linux sind Grafiktreiber oder DisplayLink-Dockingstationen. Ohne Grafikbeschleunigung läuft Lucerna meist stabil.\n\n') +
+      'Das Protokoll liegt unter: ' + log.dir(),
+    buttons: GPU_OFF ? ['Neu laden', 'Beenden'] : ['Ohne Grafikbeschleunigung neu starten', 'Neu laden', 'Beenden'], defaultId: 0, cancelId: GPU_OFF ? 1 : 2
+  });
+  const choice = GPU_OFF ? ['reload', 'quit'][r] : ['gpuoff', 'reload', 'quit'][r];
+  if (choice === 'gpuoff') { writeSettingsEarly({ gpuOff: true }); log.info('Grafikbeschleunigung ausgeschaltet (nach Abstürzen)'); app.relaunch(); app.exit(0); }
+  else if (choice === 'reload') { rendererCrashes = []; w.webContents.reload(); }
+  else app.exit(0);
+}
+
+let gpuCrashes = 0, gpuAsked = false;
+app.on('child-process-gone', (e, d) => {
+  if (d.reason === 'clean-exit') return;
+  log.error(`Teilprozess beendet: ${d.type}${d.name ? ' (' + d.name + ')' : ''} – ${d.reason}, Code ${d.exitCode}`);
+  if (d.type !== 'GPU' || GPU_OFF || gpuAsked) return;
+  gpuCrashes++;
+  if (gpuCrashes < 2 || !win || win.isDestroyed()) return;
+  gpuAsked = true;
+  const r = dialog.showMessageBoxSync(win, {
+    type: 'warning', title: 'Lucerna', message: 'Die Grafikbeschleunigung ist mehrfach abgestürzt.',
+    detail: 'Das liegt meist am Grafiktreiber oder an einer DisplayLink-Dockingstation. Soll Lucerna ohne Grafikbeschleunigung neu starten? Das lässt sich unter Datei → Einstellungen jederzeit wieder ändern.',
+    buttons: ['Ohne Grafikbeschleunigung neu starten', 'Weiter wie bisher'], defaultId: 0, cancelId: 1
+  });
+  if (r === 0) { writeSettingsEarly({ gpuOff: true }); log.info('Grafikbeschleunigung ausgeschaltet (nach GPU-Abstürzen)'); app.relaunch(); app.exit(0); }
+});
 
 // ------------------------------------------------------------ Menüband
 // Die Tastenkürzel verarbeitet die Oberfläche selbst; im Menü werden sie nur angezeigt
@@ -170,7 +234,21 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(buildMenu());
   backend = require('./src/backend/backend');
   migrateFromLumen();
-  backend.init({ dataDir: app.getPath('userData'), resourcesDir: app.isPackaged ? process.resourcesPath : __dirname });
+  const resourcesDir = app.isPackaged ? process.resourcesPath : __dirname;
+  // Miniaturen in einem eigenen Hilfsprozess: stürzt die Bildbibliothek dort ab, läuft Lucerna weiter
+  const { ThumbHost } = require('./src/backend/thumb-host');
+  thumbHost = new ThumbHost({
+    fork: (script) => {
+      const c = utilityProcess.fork(script, [], { serviceName: 'Lucerna Miniaturen', stdio: 'pipe' });
+      // Ausgaben abholen (sonst kann der Puffer volllaufen); Warnungen landen im Protokoll
+      if (c.stdout) c.stdout.on('data', () => {});
+      if (c.stderr) c.stderr.on('data', (d) => log.warn('Miniaturen: ' + String(d).trim().slice(0, 500)));
+      return c;
+    },
+    config: { resourcesDir },
+    log: (level, text) => log.write(level, text)
+  });
+  backend.init({ dataDir: app.getPath('userData'), resourcesDir, thumbRenderer: (file, out, big, opts) => thumbHost.render(file, out, big, opts) });
 
   // Programmdateien
   protocol.handle('app', (req) => {
@@ -198,7 +276,7 @@ app.whenReady().then(() => {
     'aiStatus', 'aiSubject', 'aiSky', 'moveFiles', 'restoreFiles', 'findCards', 'scanImport'];
   ipcMain.handle('lucerna', async (e, name, ...args) => {
     if (ALLOWED.includes(name)) {
-      try { return await backend[name](...args); } catch (err) { throw wrapErr(err); }
+      try { return await backend[name](...args); } catch (err) { log.warn(`${name}: ${err && err.message}`); throw wrapErr(err); }
     }
     switch (name) {
       case 'exportImages':
@@ -225,6 +303,10 @@ app.whenReady().then(() => {
         return r.canceled ? null : r.filePaths[0];
       }
       case 'openHelp': openHelp(args[0]); return true;
+      case 'openLogs': return shell.openPath(log.dir() || app.getPath('userData'));
+      case 'restartApp': app.relaunch(); app.exit(0); return true;
+      case 'gpuState': return { off: GPU_OFF, setting: !!readSettingsEarly().gpuOff, switch: app.commandLine.hasSwitch('disable-gpu') };
+      case 'logLine': log.write(args[0] === 'error' ? 'error' : 'warn', 'Oberfläche: ' + String(args[1] || '').slice(0, 2000)); return true;
       case 'reveal': shell.showItemInFolder(args[0]); return true;
       case 'openPath': return shell.openPath(args[0]);
       default: throw new Error('Unbekannte Funktion: ' + name);
@@ -241,4 +323,5 @@ function wrapErr(err) {
 }
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => { if (thumbHost) thumbHost.stop(); log.info('Beendet'); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0 && backend) createWindow(); });

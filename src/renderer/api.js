@@ -71,6 +71,10 @@
     pickFile: (title) => native ? native.invoke('pickFile', title) : Promise.resolve(window.prompt(title || 'Dateipfad eingeben:')),
     reveal: (p) => native ? native.invoke('reveal', p) : Promise.resolve(),
     openPath: (p) => native ? native.invoke('openPath', p) : Promise.resolve(),
+    openLogs: () => native ? native.invoke('openLogs') : Promise.resolve(),
+    restartApp: () => native ? native.invoke('restartApp') : Promise.resolve(),
+    gpuState: () => native ? native.invoke('gpuState') : Promise.resolve({ off: false, setting: false }),
+    logLine: (level, text) => native ? native.invoke('logLine', level, text).catch(() => {}) : Promise.resolve(),
     thumbUrl(path, ver, big) {
       const q = 'p=' + encodeURIComponent(path) + '&v=' + encodeURIComponent(ver || '') + (big ? '&big=1' : '');
       return native ? 'lucerna-thumb://t/?' + q : '/thumb?' + q;

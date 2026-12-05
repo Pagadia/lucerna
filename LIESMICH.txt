@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.0.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.1.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,22 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 1.9.1
+------------
+- Stabiler beim Einlesen von Ordnern: Die Vorschaubilder entstehen jetzt in
+  einem eigenen Hilfsprozess. Stürzt die Bildbibliothek bei einer Datei ab,
+  läuft Lucerna weiter – nur dieses eine Foto bekommt keine Vorschau. Betraf
+  vor allem Linux (Ubuntu, Linux Mint).
+- Unter Linux werden weniger Bilder gleichzeitig verarbeitet (schont Speicher).
+- Stürzt die Anzeige ab, lädt Lucerna sie automatisch neu, statt schwarz oder
+  weiß stehen zu bleiben.
+- Einstellungen > Fehlersuche: „Grafikbeschleunigung ausschalten“ (hilft z. B.
+  bei DisplayLink-Dockingstationen) und „Protokoll-Ordner öffnen“. Stürzt die
+  Grafik mehrfach ab, bietet Lucerna das Abschalten selbst an.
+- Neues Protokoll lucerna.log (im Ordner „logs“ bei den Einstellungen) für die
+  Fehlersuche – ohne Fotos, nur technische Angaben und Dateinamen.
 
 
 NEU IN 1.9
@@ -284,7 +300,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.0-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.1-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:
