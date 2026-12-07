@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.1.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.2.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,15 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 1.9.2
+------------
+- DNG-Dateien von Filmscannern (z. B. Epson Perfection V600, VueScan,
+  SilverFast) lassen sich jetzt öffnen – auch Schwarzweiß-Scans und
+  komprimierte DNGs. Vorher kam „Unerwartete Ausgabe von LibRaw“.
+- Klarere Fehlermeldung, wenn LibRaw ein RAW-Format nicht unterstützt
+  (statt des irreführenden Hinweises, LibRaw einzurichten).
 
 
 NEU IN 1.9.1
@@ -300,7 +309,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.1-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.2-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:

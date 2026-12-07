@@ -81,8 +81,10 @@ const Dev = (() => {
     } catch (e) {
       if (tok !== S.token) return;
       S.quick = null;
-      showMsg(e.code === 'NO_LIBRAW' || /LibRaw/.test(e.message)
+      showMsg(e.code === 'NO_LIBRAW' || /nicht gefunden/.test(e.message)
         ? 'RAW-Datei kann nicht entwickelt werden: ' + esc(e.message) + '<br><br>Bitte LibRaw in den Einstellungen einrichten.'
+        : /LibRaw/.test(e.message)
+        ? 'RAW-Datei kann nicht entwickelt werden: ' + esc(e.message) + '<br><br>Dieses RAW-Format wird von LibRaw leider nicht unterstützt.'
         : 'Bild konnte nicht geladen werden:<br>' + esc(e.message));
       return;
     }

@@ -49,7 +49,8 @@ function findDcraw() {
 }
 function resetCache() { cached = undefined; }
 
-// PPM (P6, 16 Bit, Big Endian) → { w, h, data: Uint16Array (RGB, Little Endian) }
+// PPM (P6, Farbe) oder PGM (P5, Graustufen, z. B. Schwarzweiß-Scans als DNG),
+// 8 oder 16 Bit (Big Endian) → { w, h, data: Uint16Array (RGB, Little Endian) }
 function parsePPM(buf, strict) {
   let pos = 0;
   const tokens = [];
@@ -63,7 +64,18 @@ function parsePPM(buf, strict) {
   pos++; // genau ein Trennzeichen
   const [magic, ws, hs, ms] = tokens;
   const w = +ws, h = +hs, max = +ms;
-  if (magic !== 'P6' || !w || !h) throw new Error('Unerwartete Ausgabe von LibRaw (kein PPM-Bild)');
+  if ((magic !== 'P6' && magic !== 'P5') || !w || !h) throw new Error('Unerwartete Ausgabe von LibRaw (kein PPM-Bild)');
+  if (magic === 'P5') {
+    // Graustufen auf drei gleiche Kanäle verteilen
+    const n1 = w * h, wide = max > 255, need = n1 * (wide ? 2 : 1);
+    if (buf.length - pos < need || (strict && buf.length - pos !== need)) throw new Error('LibRaw-Ausgabe unvollständig oder beschädigt');
+    const out = new Uint16Array(n1 * 3);
+    for (let i = 0; i < n1; i++) {
+      const v = wide ? (buf[pos + 2 * i] << 8) | buf[pos + 2 * i + 1] : buf[pos + i] * 257;
+      out[3 * i] = out[3 * i + 1] = out[3 * i + 2] = v;
+    }
+    return { w, h, data: out };
+  }
   const n = w * h * 3;
   if (max > 255) {
     const need = n * 2;
@@ -98,12 +110,83 @@ function runDcraw(exe, args, file) {
   });
 }
 
+// Hat die DNG nur fertige RGB-/Graustufen-Daten (LinearRaw, z. B. Scanner) statt Sensordaten (CFA)?
+function dngIsLinear(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size, b8 = Buffer.alloc(8);
+    fs.readSync(fd, b8, 0, 8, 0);
+    const le = b8.toString('latin1', 0, 2) === 'II';
+    const u16 = (b, o) => (le ? b.readUInt16LE(o) : b.readUInt16BE(o)), u32 = (b, o) => (le ? b.readUInt32LE(o) : b.readUInt32BE(o));
+    const todo = [u32(b8, 4)], seen = new Set();
+    let linear = false, cfa = false;
+    while (todo.length && seen.size < 50) {
+      const off = todo.shift();
+      if (!off || off + 2 > size || seen.has(off)) continue;
+      seen.add(off);
+      const nb = Buffer.alloc(2); fs.readSync(fd, nb, 0, 2, off);
+      const n = Math.min(u16(nb, 0), 500), e = Buffer.alloc(n * 12 + 4);
+      fs.readSync(fd, e, 0, e.length, off + 2);
+      let sub = 1, pi = 0;
+      for (let i = 0; i < n; i++) {
+        const tag = u16(e, i * 12), type = u16(e, i * 12 + 2), cnt = u32(e, i * 12 + 4);
+        const val = type === 3 ? u16(e, i * 12 + 8) : u32(e, i * 12 + 8);
+        if (tag === 254) sub = val;
+        else if (tag === 262) pi = val;
+        else if (tag === 330) { // SubIFDs
+          if (cnt === 1) todo.push(val);
+          else { const a = Buffer.alloc(Math.min(cnt, 20) * 4); fs.readSync(fd, a, 0, a.length, val); for (let k = 0; k < a.length / 4; k++) todo.push(u32(a, k * 4)); }
+        }
+      }
+      if (sub === 0) { if (pi === 32803) cfa = true; else if (pi === 34892 || pi === 1 || pi === 2) linear = true; }
+      todo.push(u32(e, n * 12));
+    }
+    return linear && !cfa;
+  } catch (_) { return false; } finally { if (fd != null) try { fs.closeSync(fd); } catch (_) {} }
+}
+// Bild auf halbe Größe bringen (2×2 mitteln) – für lineare DNGs, bei denen LibRaw „-h“ ignoriert
+function halve(d) {
+  const W = d.w, w = Math.max(1, W >> 1), h = Math.max(1, d.h >> 1), out = new Uint16Array(w * h * 3), s = d.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = ((2 * y) * W + 2 * x) * 3, b = a + W * 3, j = (y * w + x) * 3;
+    for (let c = 0; c < 3; c++) out[j + c] = (s[a + c] + s[a + 3 + c] + s[b + c] + s[b + 3 + c] + 2) >> 2;
+  }
+  return { w, h, data: out };
+}
+
+// Lineares DNG/TIFF über sharp (libtiff) lesen → { w, h, data } wie LibRaw
+async function decodeLinearTiff(file, mode) {
+  const sharp = require('sharp');
+  const meta = await sharp(file, { limitInputPixels: false }).metadata();
+  const eight = meta.depth === 'uchar' || meta.depth === 'char';
+  let r;
+  try {
+    // „LinearRaw“ kennt libvips nicht als Farbraum → Kanäle unverändert übernehmen
+    r = await sharp(file, { limitInputPixels: false }).pipelineColourspace('multiband').toColourspace('multiband').raw({ depth: 'ushort' }).toBuffer({ resolveWithObject: true });
+  } catch (_) {
+    r = await sharp(file, { limitInputPixels: false }).toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer({ resolveWithObject: true });
+  }
+  const { width: W, height: H, channels: C } = r.info;
+  const src = new Uint16Array(r.data.buffer, r.data.byteOffset, r.data.length / 2);
+  const step = 1, w = Math.max(1, Math.floor(W / step)), h = Math.max(1, Math.floor(H / step));
+  const out = new Uint16Array(w * h * 3), k = eight && r.info.depth === 'ushort' && !(src.some((v) => v > 255)) ? 257 : 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = ((y * step) * W + x * step) * C, j = (y * w + x) * 3;
+    if (C >= 3) { out[j] = src[i] * k; out[j + 1] = src[i + 1] * k; out[j + 2] = src[i + 2] * k; }
+    else out[j] = out[j + 1] = out[j + 2] = src[i] * k;
+  }
+  return { w, h, data: out };
+}
+
 /**
  * RAW entwickeln.
  * mode 'half': halbe Auflösung (schnell, für Vorschau)
  * mode 'full': volle Auflösung (Export, 1:1)
  */
 function decode(file, mode = 'full') {
+  // Lineare DNGs (Scanner) haben keine Sensordaten – dort selbst verkleinern
+  if (mode === 'half' && /\.dng$/i.test(file) && dngIsLinear(file)) return decode(file, 'full').then(halve);
   return limit(async () => {
     const exe = findDcraw();
     if (!exe) { const e = new Error('LibRaw (dcraw_emu) wurde nicht gefunden.'); e.code = 'NO_LIBRAW'; throw e; }
@@ -113,7 +196,7 @@ function decode(file, mode = 'full') {
     const tryStdout = async () => {
       const r = await runDcraw(exe, [...args, '-Z', '-'], file);
       lastErr = r.err || lastErr;
-      if (r.out.length > 20 && r.out[0] === 0x50 && r.out[1] === 0x36) return parsePPM(r.out, true);
+      if (r.out.length > 20 && r.out[0] === 0x50 && (r.out[1] === 0x36 || r.out[1] === 0x35)) return parsePPM(r.out, true);
       return null;
     };
     const tryFile = async (outPath, extraArgs) => {
@@ -130,8 +213,14 @@ function decode(file, mode = 'full') {
       : [tryStdout, () => tryFile(tmp, ['-Z', tmp])];
     // letzter Ausweg: Standardausgabe neben der Datei (wird sofort wieder gelöscht)
     attempts.push(() => tryFile(file + '.ppm', []));
+    attempts.push(() => tryFile(file + '.pgm', []));
     for (const a of attempts) {
       try { const r = await a(); if (r) return r; } catch (e) { lastErr = e.message; }
+    }
+    // DNG ohne Sensordaten (z. B. von Scannern wie Epson V600, VueScan, SilverFast):
+    // falls LibRaw sie nicht lesen kann, als lineares TIFF einlesen
+    if (/\.dng$/i.test(file)) {
+      try { return await decodeLinearTiff(file, mode); } catch (e) { lastErr = lastErr || e.message; }
     }
     const msg = String(lastErr || '').trim().split(/\r?\n/).filter(Boolean).pop() || 'unbekannter Fehler';
     throw new Error('LibRaw konnte die Datei nicht öffnen: ' + msg);
@@ -151,4 +240,4 @@ function version() {
   }
 }
 
-module.exports = { RAW_EXT, configure, findDcraw, resetCache, decode, parsePPM, version };
+module.exports = { RAW_EXT, configure, findDcraw, resetCache, decode, parsePPM, version, dngIsLinear };
