@@ -288,3 +288,5 @@ input[type=range]:focus::-webkit-slider-thumb { background: var(--accent2); }
 .lens-list .item.sel { background: #3a2f18; }
 .lens-list .item .note { flex: none; font-size: 11px; }
 .persp-info { font-size: 11.5px; color: #888; margin: 8px 0; line-height: 1.45; }
+.reset-items { margin: 2px 0 6px 22px; display: grid; gap: 2px; }
+.reset-items.off { opacity: .45; }

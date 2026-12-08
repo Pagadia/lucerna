@@ -698,6 +698,24 @@ async function openSettings() {
       { label: 'Jetzt neu starten', primary: true, onclick: () => api.restartApp() }
     ]);
   };
+  // Beim Beenden zurücksetzen
+  const rItems = await api.resetItems();
+  const rCfg = Object.assign({ on: false, items: { verlauf: true, cache: true } }, L.settings.resetOnQuit || {});
+  const rOn = el('input', { type: 'checkbox' }); rOn.checked = !!rCfg.on;
+  const rBoxes = {};
+  const rList = el('div', { class: 'reset-items' }, ...Object.keys(rItems).map((k) => {
+    const cb = el('input', { type: 'checkbox' }); cb.checked = !!(rCfg.items || {})[k]; rBoxes[k] = cb;
+    cb.onchange = saveReset;
+    return el('label', { class: 'check' }, cb, rItems[k]);
+  }));
+  const rSync = () => { rList.classList.toggle('off', !rOn.checked); for (const k in rBoxes) rBoxes[k].disabled = !rOn.checked; };
+  async function saveReset() {
+    const items = {}; for (const k in rBoxes) if (rBoxes[k].checked) items[k] = true;
+    if (rOn.checked && !Object.keys(items).length) { rBoxes.verlauf.checked = true; items.verlauf = true; }
+    L.settings = await api.saveSettings({ resetOnQuit: { on: rOn.checked, items } });
+    rSync();
+  }
+  rOn.onchange = saveReset; rSync();
   const artist = el('input', { type: 'text', value: L.settings.artist || '', placeholder: 'z. B. Daniel Grüssing' });
   const copyright = el('input', { type: 'text', value: L.settings.copyright || '', placeholder: '© 2026 Daniel Grüssing' });
   const libState = st.libraw
@@ -717,6 +735,11 @@ async function openSettings() {
         (gpu.switch ? ' (Derzeit per Startoption --disable-gpu ausgeschaltet.)' : '')),
       el('div', { class: 'row gap', style: 'margin:8px 0' }, el('button', { onclick: () => api.openLogs() }, 'Protokoll-Ordner öffnen')),
       el('p', { class: 'note' }, 'Bei Problemen die Datei „lucerna.log“ aus diesem Ordner mitschicken. Sie enthält keine Fotos, nur technische Angaben und Dateinamen.')),
+    el('fieldset', null, el('legend', null, 'Beim Beenden zurücksetzen'),
+      el('label', { class: 'check' }, rOn, 'Beim Beenden zurücksetzen'),
+      el('p', { class: 'note' }, 'Gelöscht wird beim Schließen von Lucerna:'),
+      rList,
+      el('p', { class: 'note' }, 'Bearbeitungen und Bewertungen neben den Fotos bleiben immer erhalten, ebenso diese Auswahl, der LibRaw-Pfad und „Grafikbeschleunigung ausschalten“.')),
     el('fieldset', null, el('legend', null, 'Speicher'),
       el('p', { class: 'note' }, 'Bearbeitungen und Bewertungen liegen als kleine Datei „Name.ARW.lucerna.json“ neben jedem Foto. Die Originale werden nie verändert.'),
       el('div', { class: 'row gap', style: 'margin-bottom:8px' }, el('button', { onclick: async () => { const n = await api.clearCache(); toast(n + ' Vorschaubilder gelöscht'); L.files.forEach((f) => (f.thumbVer = 'c' + Date.now())); renderGrid(); } }, 'Vorschau-Speicher leeren'))),

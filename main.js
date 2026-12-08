@@ -10,6 +10,12 @@ const fs = require('fs');
 const os = require('os');
 const log = require('./src/backend/log');
 
+// ------------------------------------------------------------ Zurücksetzen (ab 1.9.3)
+// Ist „Beim Beenden zurücksetzen“ an, wird zur Sicherheit auch beim Start aufgeräumt –
+// z. B. falls Lucerna zuletzt abgestürzt ist oder hart beendet wurde.
+const reset = require('./src/backend/reset');
+try { const r = reset.config(app.getPath('userData')); if (r) reset.run(app.getPath('userData'), r); } catch (_) {}
+
 // ------------------------------------------------------------ Absturzschutz & Protokoll (ab 1.9.1)
 // Muss vor „ready“ laufen: Protokoll, lokale Absturzberichte (werden nirgendwo hochgeladen)
 // und auf Wunsch Start ohne Grafikbeschleunigung.
@@ -305,6 +311,7 @@ app.whenReady().then(() => {
       case 'openHelp': openHelp(args[0]); return true;
       case 'openLogs': return shell.openPath(log.dir() || app.getPath('userData'));
       case 'restartApp': app.relaunch(); app.exit(0); return true;
+      case 'resetItems': return reset.ITEMS;
       case 'gpuState': return { off: GPU_OFF, setting: !!readSettingsEarly().gpuOff, switch: app.commandLine.hasSwitch('disable-gpu') };
       case 'logLine': log.write(args[0] === 'error' ? 'error' : 'warn', 'Oberfläche: ' + String(args[1] || '').slice(0, 2000)); return true;
       case 'reveal': shell.showItemInFolder(args[0]); return true;
@@ -323,5 +330,26 @@ function wrapErr(err) {
 }
 
 app.on('window-all-closed', () => app.quit());
+// Beim Beenden zurücksetzen: erst Chromium-Zwischenspeicher über die Sitzung leeren, dann Dateien löschen
+let resetDone = false;
+app.on('before-quit', (e) => {
+  if (resetDone) return;
+  const items = reset.config(app.getPath('userData'));
+  if (!items) return;
+  e.preventDefault(); resetDone = true;
+  (async () => {
+    try {
+      if (thumbHost) thumbHost.stop();
+      if (items.cache) {
+        const { session } = require('electron');
+        await Promise.race([Promise.all([session.defaultSession.clearCache(), session.defaultSession.clearStorageData(),
+          session.defaultSession.clearCodeCaches ? session.defaultSession.clearCodeCaches({}) : null]), new Promise((r) => setTimeout(r, 3000))]);
+      }
+      const done = reset.run(app.getPath('userData'), items, { chromium: false });
+      if (!items.protokoll) log.info('Beim Beenden zurückgesetzt: ' + done.join(', '));
+    } catch (_) {}
+    app.quit();
+  })();
+});
 app.on('will-quit', () => { if (thumbHost) thumbHost.stop(); log.info('Beendet'); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0 && backend) createWindow(); });
