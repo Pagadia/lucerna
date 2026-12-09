@@ -15,7 +15,7 @@ const ITEMS = {
   cache: 'Vorschau-Speicher und Zwischenspeicher',
   favoriten: 'Favoriten',
   vorgaben: 'Eigene Vorgaben (Entwicklung und Export)',
-  einstellungen: 'Einstellungen (Export, Import, Ansicht, Fotograf/Copyright)',
+  einstellungen: 'Einstellungen (Export, Import, Ansicht, Fensterposition, Fotograf/Copyright)',
   ki: 'Heruntergeladenes KI-Modell',
   protokoll: 'Protokoll und Absturzberichte'
 };
@@ -66,6 +66,7 @@ function run(dir, items, opts = {}) {
     }
     try { fs.writeFileSync(sFile, JSON.stringify(s, null, 2)); done.push('einstellungen'); } catch (_) {}
   }
+  if (items.einstellungen) rm(path.join(dir, 'window-state.json')); // Fensterposition
   if (items.vorgaben) { rm(path.join(dir, 'presets.json')); done.push('vorgaben'); }
   if (items.cache) {
     rm(path.join(dir, 'cache')); rm(path.join(dir, 'meta-index.json'));

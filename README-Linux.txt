@@ -24,12 +24,12 @@ Der RAW-Entwickler (LibRaw) ist im Programm enthalten.
 
 2A. UBUNTU, DEBIAN, LINUX MINT: .deb-PAKET (empfohlen)
 ------------------------------------------------------
-Datei:  lucerna_1.9.3_amd64.deb
+Datei:  lucerna_1.9.4_amd64.deb
 
 - Doppelklick auf die Datei öffnet die Software-Verwaltung > „Installieren“.
 - Oder im Terminal im Download-Ordner:
 
-      sudo apt install ./lucerna_1.9.3_amd64.deb
+      sudo apt install ./lucerna_1.9.4_amd64.deb
 
 Lucerna erscheint danach im Anwendungsmenü (Kategorie Grafik).
 Deinstallieren:  sudo apt remove lucerna
@@ -38,7 +38,7 @@ Neue Version:    einfach die neue .deb-Datei genauso installieren.
 
 2B. ALLE ANDEREN DISTRIBUTIONEN: AppImage
 -----------------------------------------
-Datei:  Lucerna-1.9.3-x86_64.AppImage
+Datei:  Lucerna-1.9.4-x86_64.AppImage
 
 Ein AppImage ist ein einzelnes, eigenständiges Programm – keine Installation.
 
@@ -46,7 +46,7 @@ Ein AppImage ist ein einzelnes, eigenständiges Programm – keine Installation.
 2. Ausführbar machen: Rechtsklick > Eigenschaften > Berechtigungen >
    „Als Programm ausführen“ – oder im Terminal:
 
-      chmod +x Lucerna-1.9.3-x86_64.AppImage
+      chmod +x Lucerna-1.9.4-x86_64.AppImage
 
 3. Doppelklick zum Starten.
 
@@ -54,16 +54,23 @@ Startet das AppImage nicht:
 - Fehlermeldung zu FUSE / „libfuse.so.2“: das Paket libfuse2 installieren
   (Ubuntu 24.04: sudo apt install libfuse2t64,
    ältere Ubuntu/Debian: sudo apt install libfuse2,
-   Fedora: sudo dnf install fuse-libs).
+   Fedora: sudo dnf install fuse-libs,
+   Arch, CachyOS, Manjaro: sudo pacman -S fuse2).
 - Meldung zur „SUID sandbox“ / „chrome-sandbox“ (z. B. unter Ubuntu 24.04):
   das .deb-Paket verwenden – oder das AppImage so starten:
 
-      ./Lucerna-1.9.3-x86_64.AppImage --no-sandbox
+      ./Lucerna-1.9.4-x86_64.AppImage --no-sandbox
 
 
 3. WENN LUCERNA ABSTÜRZT
 ------------------------
-Lucerna erzeugt die Vorschaubilder seit Version 1.9.3 in einem eigenen
+Seit Version 1.9.4 ist der häufigste Absturzgrund unter Linux behoben: ein
+Konflikt zwischen Electron und der Bildbibliothek „sharp“ (erkennbar an vielen
+Meldungen „GLib-GObject … g_object_ref: assertion … failed“), der vor allem
+beim Öffnen von JPEGs zum Absturz führte. Bitte auf 1.9.4 oder neuer
+aktualisieren.
+
+Lucerna erzeugt die Vorschaubilder seit Version 1.9.1 in einem eigenen
 Hilfsprozess. Gibt es dabei ein Problem, fehlt nur das Vorschaubild dieses
 einen Fotos – das Programm läuft weiter.
 
@@ -76,7 +83,7 @@ einen Fotos – das Programm läuft weiter.
 
       lucerna --disable-gpu
 
-  (AppImage:  ./Lucerna-1.9.3-x86_64.AppImage --disable-gpu)
+  (AppImage:  ./Lucerna-1.9.4-x86_64.AppImage --disable-gpu)
 
 - Speicher: Bei sehr großen RAW-Dateien (z. B. 61 Megapixel) und wenig
   Auslagerung (Swap) kann Linux Programme hart beenden. Prüfen mit:

@@ -73,7 +73,7 @@
     openPath: (p) => native ? native.invoke('openPath', p) : Promise.resolve(),
     openLogs: () => native ? native.invoke('openLogs') : Promise.resolve(),
     restartApp: () => native ? native.invoke('restartApp') : Promise.resolve(),
-    resetItems: () => native ? native.invoke('resetItems') : Promise.resolve({ verlauf: 'Zuletzt geöffnete Ordner', cache: 'Vorschau-Speicher und Zwischenspeicher', favoriten: 'Favoriten', vorgaben: 'Eigene Vorgaben (Entwicklung und Export)', einstellungen: 'Einstellungen (Export, Import, Ansicht, Fotograf/Copyright)', ki: 'Heruntergeladenes KI-Modell', protokoll: 'Protokoll und Absturzberichte' }),
+    resetItems: () => native ? native.invoke('resetItems') : Promise.resolve({ verlauf: 'Zuletzt geöffnete Ordner', cache: 'Vorschau-Speicher und Zwischenspeicher', favoriten: 'Favoriten', vorgaben: 'Eigene Vorgaben (Entwicklung und Export)', einstellungen: 'Einstellungen (Export, Import, Ansicht, Fensterposition, Fotograf/Copyright)', ki: 'Heruntergeladenes KI-Modell', protokoll: 'Protokoll und Absturzberichte' }),
     gpuState: () => native ? native.invoke('gpuState') : Promise.resolve({ off: false, setting: false }),
     logLine: (level, text) => native ? native.invoke('logLine', level, text).catch(() => {}) : Promise.resolve(),
     thumbUrl(path, ver, big) {

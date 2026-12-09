@@ -67,9 +67,50 @@ function migrateFromLumen() {
   } catch (_) {}
 }
 
+// ------------------------------------------------------------ Fensterposition merken (ab 1.9.4)
+// Position, Größe, Monitor und „maximiert“ werden in window-state.json gespeichert.
+// Ist der Monitor nicht mehr da, öffnet sich Lucerna auf dem Hauptbildschirm.
+const winStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+function loadWinState() {
+  let st;
+  try { st = JSON.parse(fs.readFileSync(winStateFile(), 'utf8')); } catch (_) { return null; }
+  if (!st || !(st.width > 200) || !(st.height > 200)) return null;
+  const { screen } = require('electron');
+  // Liegt das Fenster noch zu einem guten Teil auf einem vorhandenen Monitor?
+  const visible = screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    const w = Math.min(st.x + st.width, a.x + a.width) - Math.max(st.x, a.x);
+    const h = Math.min(st.y + st.height, a.y + a.height) - Math.max(st.y, a.y);
+    return w >= Math.min(300, st.width / 2) && h >= Math.min(200, st.height / 2) && st.y >= a.y - 10;
+  });
+  if (!visible || !Number.isFinite(st.x) || !Number.isFinite(st.y)) {
+    // Monitor fehlt: Größe behalten (höchstens Hauptbildschirm), mittig auf dem Hauptbildschirm
+    const a = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(st.width, a.width), height = Math.min(st.height, a.height);
+    return { x: Math.round(a.x + (a.width - width) / 2), y: Math.round(a.y + (a.height - height) / 2), width, height, maximized: !!st.maximized };
+  }
+  return st;
+}
+let skipWinSave = false; // beim Zurücksetzen nichts mehr speichern
+function trackWinState(w) {
+  let t = null;
+  const save = () => {
+    clearTimeout(t); t = null;
+    if (skipWinSave || w.isDestroyed() || w.isMinimized()) return;
+    const b = w.getNormalBounds();
+    const st = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: w.isMaximized() || w.isFullScreen() };
+    try { fs.writeFileSync(winStateFile(), JSON.stringify(st)); } catch (_) {}
+  };
+  const later = () => { clearTimeout(t); t = setTimeout(save, 600); };
+  for (const ev of ['move', 'resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(ev, later);
+  w.on('close', save);
+}
+
 function createWindow() {
+  const ws = loadWinState();
   win = new BrowserWindow({
-    width: 1500, height: 950, minWidth: 1100, minHeight: 680,
+    width: ws ? ws.width : 1500, height: ws ? ws.height : 950, minWidth: 1100, minHeight: 680,
+    ...(ws ? { x: ws.x, y: ws.y } : {}),
     backgroundColor: '#161616', title: 'Lucerna', show: false,
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     autoHideMenuBar: false,
@@ -78,7 +119,13 @@ function createWindow() {
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
     }
   });
-  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  // Erster Start: maximiert. Danach so, wie Lucerna zuletzt geschlossen wurde.
+  win.once('ready-to-show', () => {
+    if (!ws) win.maximize();
+    else { if (Number.isFinite(ws.x)) win.setBounds({ x: ws.x, y: ws.y, width: ws.width, height: ws.height }); if (ws.maximized) win.maximize(); }
+    win.show();
+    trackWinState(win);
+  });
   win.loadURL('app://lucerna/renderer/index.html');
   // F12 = Entwicklerwerkzeuge, Strg+R = neu laden
   win.webContents.on('before-input-event', (e, input) => {
@@ -337,6 +384,7 @@ app.on('before-quit', (e) => {
   const items = reset.config(app.getPath('userData'));
   if (!items) return;
   e.preventDefault(); resetDone = true;
+  if (items.einstellungen) skipWinSave = true;
   (async () => {
     try {
       if (thumbHost) thumbHost.stop();

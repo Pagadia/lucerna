@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.3.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.4.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,19 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 1.9.4
+------------
+- Lucerna merkt sich Fensterposition, Größe und Monitor und öffnet sich beim
+  nächsten Start wieder genauso – auch auf dem zweiten Bildschirm. Ist dieser
+  Monitor nicht mehr angeschlossen, öffnet sich Lucerna auf dem
+  Hauptbildschirm. Beim allerersten Start weiterhin maximiert.
+- Linux: Abstürze beim Öffnen von JPEGs (und beim Einlesen von Ordnern)
+  behoben. Ursache war ein Konflikt zwischen Electron und der Bildbibliothek
+  „sharp“ (Meldungen „GLib-GObject … assertion failed“). Die Linux-Pakete
+  enthalten jetzt eine dafür angepasste Fassung von sharp. Unter Windows und
+  macOS bleibt sharp unverändert.
 
 
 NEU IN 1.9.3
@@ -318,7 +331,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.3-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.4-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:

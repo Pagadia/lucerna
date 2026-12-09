@@ -154,6 +154,34 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      # Nur Linux: Electron bindet hier die GLib des Systems ein, die sich mit der GLib in
+      # sharp/libvips beißt („g_object_ref: assertion … failed“ → Abstürze beim Öffnen von JPEGs).
+      # Die angepasste Fassung benennt die betroffenen GLib-Funktionen um. Windows/Mac: Original.
+      # Siehe https://sharp.pixelplumbing.com/install#electron-and-linux und electron/electron#46323
+      - name: sharp gegen GLib-Konflikt austauschen
+        run: |
+          set -e
+          npm pkg set "dependencies.sharp=npm:@janhapke/sharp-electron@0.35.4-electron.1"
+          npm install --no-audit --no-fund
+          echo "--- Installierte sharp-Fassung:"
+          node -p "require('./node_modules/sharp/package.json').name + ' ' + require('./node_modules/sharp/package.json').version"
+          echo "--- libvips-Bibliotheken:"
+          find node_modules -name 'libvips-cpp*.so*' | head
+          # Probelauf im Electron-Programm selbst: JPEG erzeugen, lesen, verkleinern
+          ELECTRON_RUN_AS_NODE=1 npx electron -e "
+            const sharp = require('sharp');
+            sharp({ create: { width: 64, height: 48, channels: 3, background: '#808080' } }).jpeg().toBuffer()
+              .then((b) => sharp(b).resize(32).raw().toBuffer({ resolveWithObject: true }))
+              .then((r) => { console.log('Probelauf ok', r.info.width + 'x' + r.info.height); process.exit(0); })
+              .catch((e) => { console.error('Probelauf fehlgeschlagen', e); process.exit(1); });
+          " 2> sharp-test.err || { cat sharp-test.err; exit 1; }
+          if grep -q "GLib-GObject" sharp-test.err; then
+            echo "::warning::GLib-Warnungen beim Probelauf – der Austausch hat womöglich nicht gegriffen"
+            cat sharp-test.err
+          else
+            echo "Keine GLib-Warnungen beim Probelauf."
+          fi
+
       - name: Linux-Programm bauen
         run: npx electron-builder --linux AppImage deb --x64 --publish never
 
