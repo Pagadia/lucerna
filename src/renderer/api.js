@@ -55,6 +55,9 @@
     getMetaBatch: (paths) => call('getMetaBatch', paths),
     aiStatus: () => call('aiStatus'),
     aiDownloadModel: () => call('aiDownloadModel'),
+    lensDbInfo: () => call('lensDbInfo'),
+    lensDbUpdate: () => call('lensDbUpdate'),
+    lensDbReset: () => call('lensDbReset'),
     aiSubject: (f, lens, box) => call('aiSubject', f, lens, box || null),
     aiSky: (f, lens, box) => call('aiSky', f, lens, box || null),
     lensSearch: (q, f) => call('lensSearch', q, f || null),
@@ -73,7 +76,7 @@
     openPath: (p) => native ? native.invoke('openPath', p) : Promise.resolve(),
     openLogs: () => native ? native.invoke('openLogs') : Promise.resolve(),
     restartApp: () => native ? native.invoke('restartApp') : Promise.resolve(),
-    resetItems: () => native ? native.invoke('resetItems') : Promise.resolve({ verlauf: 'Zuletzt geöffnete Ordner', cache: 'Vorschau-Speicher und Zwischenspeicher', favoriten: 'Favoriten', vorgaben: 'Eigene Vorgaben (Entwicklung und Export)', einstellungen: 'Einstellungen (Export, Import, Ansicht, Fensterposition, Fotograf/Copyright)', ki: 'Heruntergeladenes KI-Modell', protokoll: 'Protokoll und Absturzberichte' }),
+    resetItems: () => native ? native.invoke('resetItems') : Promise.resolve({ verlauf: 'Zuletzt geöffnete Ordner', cache: 'Vorschau-Speicher und Zwischenspeicher', favoriten: 'Favoriten', vorgaben: 'Eigene Vorgaben (Entwicklung und Export)', einstellungen: 'Einstellungen (Export, Import, Ansicht, Fensterposition, Fotograf/Copyright)', ki: 'Heruntergeladenes KI-Modell', objektive: 'Aktualisierte Objektivprofile', protokoll: 'Protokoll und Absturzberichte' }),
     gpuState: () => native ? native.invoke('gpuState') : Promise.resolve({ off: false, setting: false }),
     logLine: (level, text) => native ? native.invoke('logLine', level, text).catch(() => {}) : Promise.resolve(),
     thumbUrl(path, ver, big) {

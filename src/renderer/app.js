@@ -684,6 +684,8 @@ async function runExport(paths, o) {
 }
 let exportListener = null;
 api.on('export-progress', (p) => exportListener && exportListener(p));
+let lensDbListener = null;
+api.on('lensdb-progress', (t) => lensDbListener && lensDbListener(t));
 
 // ---- Einstellungen
 async function openSettings() {
@@ -698,6 +700,34 @@ async function openSettings() {
       { label: 'Jetzt neu starten', primary: true, onclick: () => api.restartApp() }
     ]);
   };
+  // Objektivprofile (Lensfun) – nur auf Knopfdruck aktualisieren
+  const lfInfo = el('p', { class: 'note' });
+  const lfStatus = el('p', { class: 'note lf-status' });
+  const lfBtn = el('button', { title: 'Lädt die aktuellen Objektivprofile von Lensfun (GitHub). Es werden keine Fotos oder sonstigen Daten gesendet.' }, 'Objektivprofile jetzt aktualisieren');
+  const lfReset = el('button', { title: 'Wieder die mit Lucerna gelieferten Profile verwenden' }, 'Eingebaute Profile verwenden');
+  const fmtDate = (d) => { try { return d ? new Date(d).toLocaleDateString('de-DE') : ''; } catch (_) { return ''; } };
+  const showLf = (i) => {
+    if (!i) return;
+    const n = i.lenses.toLocaleString('de-DE') + ' Objektive, ' + i.cameras.toLocaleString('de-DE') + ' Kameras';
+    lfInfo.textContent = i.origin === 'aktualisiert'
+      ? 'Aktualisiert am ' + fmtDate(i.at) + (i.date ? ' (Lensfun-Stand ' + fmtDate(i.date) + ')' : '') + ': ' + n + '.'
+      : 'Mit Lucerna geliefert' + (i.date ? ' (Lensfun-Stand ' + fmtDate(i.date) + ')' : '') + ': ' + n + '.';
+    lfReset.style.display = i.origin === 'aktualisiert' ? '' : 'none';
+  };
+  api.lensDbInfo().then(showLf).catch(() => { lfInfo.textContent = 'Objektivprofile: Stand unbekannt.'; });
+  lfBtn.onclick = async () => {
+    lfBtn.disabled = true; lfReset.disabled = true; lfStatus.textContent = 'Verbinde …';
+    lensDbListener = (t) => { lfStatus.textContent = t; };
+    try {
+      const r = await api.lensDbUpdate();
+      showLf(r);
+      lfStatus.textContent = 'Fertig – ' + r.lenses.toLocaleString('de-DE') + ' Objektive. Gilt ab dem nächsten geöffneten Foto.';
+    } catch (e) {
+      lfStatus.textContent = 'Aktualisierung fehlgeschlagen: ' + ((e && e.message) || e) + ' Die bisherigen Profile bleiben erhalten.';
+    } finally { lfBtn.disabled = false; lfReset.disabled = false; lensDbListener = null; }
+  };
+  lfReset.onclick = async () => { showLf(await api.lensDbReset()); lfStatus.textContent = 'Es werden wieder die eingebauten Profile verwendet.'; };
+
   // Beim Beenden zurücksetzen
   const rItems = await api.resetItems();
   const rCfg = Object.assign({ on: false, items: { verlauf: true, cache: true } }, L.settings.resetOnQuit || {});
@@ -735,6 +765,11 @@ async function openSettings() {
         (gpu.switch ? ' (Derzeit per Startoption --disable-gpu ausgeschaltet.)' : '')),
       el('div', { class: 'row gap', style: 'margin:8px 0' }, el('button', { onclick: () => api.openLogs() }, 'Protokoll-Ordner öffnen')),
       el('p', { class: 'note' }, 'Bei Problemen die Datei „lucerna.log“ aus diesem Ordner mitschicken. Sie enthält keine Fotos, nur technische Angaben und Dateinamen.')),
+    el('fieldset', null, el('legend', null, 'Objektivprofile'),
+      lfInfo,
+      el('div', { class: 'row-btns' }, lfBtn, lfReset),
+      lfStatus,
+      el('p', { class: 'note' }, 'Die Profile stammen aus der freien Lensfun-Datenbank (lensfun.github.io, CC BY-SA 3.0). Lucerna geht dafür nur auf Knopfdruck ins Internet und lädt ausschließlich die Profil-Dateien – es werden keine Fotos oder sonstigen Daten gesendet. Fehlt ein Objektiv auch nach dem Aktualisieren, ist es bei Lensfun noch nicht eingemessen.')),
     el('fieldset', null, el('legend', null, 'Beim Beenden zurücksetzen'),
       el('label', { class: 'check' }, rOn, 'Beim Beenden zurücksetzen'),
       el('p', { class: 'note' }, 'Gelöscht wird beim Schließen von Lucerna:'),

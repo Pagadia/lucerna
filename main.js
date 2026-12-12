@@ -324,7 +324,7 @@ app.whenReady().then(() => {
     }
   });
 
-  const ALLOWED = ['status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
+  const ALLOWED = ['lensDbInfo', 'lensDbReset', 'status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
     'readSidecar', 'writeSidecar', 'saveEditedThumb', 'clearCache', 'loadPreview', 'loadRegion', 'getMetaBatch',
     'aiStatus', 'aiSubject', 'aiSky', 'moveFiles', 'restoreFiles', 'findCards', 'scanImport'];
   ipcMain.handle('lucerna', async (e, name, ...args) => {
@@ -334,6 +334,10 @@ app.whenReady().then(() => {
     switch (name) {
       case 'exportImages':
         return backend.exportImages(args[0], args[1], (p) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'export-progress', p); });
+      case 'lensDbUpdate':
+        try {
+          return await backend.lensDbUpdate((t) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'lensdb-progress', t); });
+        } catch (err) { log.warn('lensDbUpdate: ' + (err && err.message)); throw wrapErr(err); }
       case 'aiDownloadModel':
         try {
           return await backend.aiDownloadModel((p) => { if (!e.sender.isDestroyed()) e.sender.send('lucerna-event', 'model-progress', p); });

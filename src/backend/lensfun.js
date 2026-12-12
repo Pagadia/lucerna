@@ -11,10 +11,40 @@ const fs = require('fs');
 
 const HALF_DIAG_FF = Math.hypot(36, 24) / 2; // halbe Diagonale Kleinbild in mm
 let DB = null;
+let userDir = null; // Benutzerordner: dort liegt ggf. eine von Hand aktualisierte Datenbank
+const BUILTIN = path.join(__dirname, 'data', 'lensfun.json');
+const userFile = () => (userDir ? path.join(userDir, 'lensfun.json') : null);
+
+function load() {
+  // Aktualisierte Fassung bevorzugen – aber nur, wenn sie vollständig ist und nicht älter als die
+  // eingebaute (z. B. nach einem Lucerna-Update mit neuerer Datenbank)
+  const b = JSON.parse(fs.readFileSync(BUILTIN, 'utf8'));
+  b.origin = 'eingebaut';
+  const uf = userFile();
+  if (uf && fs.existsSync(uf)) {
+    try {
+      const u = JSON.parse(fs.readFileSync(uf, 'utf8'));
+      const uDate = (u.updated && (u.updated.date || u.updated.at)) || '';
+      const bDate = (b.stand && b.stand.date) || '';
+      if (u && Array.isArray(u.lenses) && u.lenses.length >= 1000 && Array.isArray(u.cameras) && (!bDate || uDate.slice(0, 10) >= bDate)) {
+        u.origin = 'aktualisiert'; return u;
+      }
+    } catch (_) {}
+  }
+  return b;
+}
+function setDir(dir) { userDir = dir; DB = null; }
+function reload() { DB = null; }
+function info() {
+  const D = db();
+  const st = D.origin === 'aktualisiert' ? D.updated || {} : D.stand || {};
+  return { origin: D.origin, lenses: D.lenses.length, cameras: D.cameras.length, date: st.date || '', commit: st.commit || '', at: st.at || '' };
+}
+function resetToBuiltin() { const uf = userFile(); if (uf) try { fs.rmSync(uf, { force: true }); } catch (_) {} DB = null; }
 
 function db() {
   if (!DB) {
-    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'lensfun.json'), 'utf8'));
+    const raw = load();
     raw.lenses.forEach((l) => { l.id = l.m + '|' + l.n; l.tok = tokens(l.m + ' ' + l.n); });
     raw.camIndex = new Map();
     for (const c of raw.cameras) raw.camIndex.set(norm(c[0]) + '|' + norm(c[1]), { maker: c[0], model: c[1], mount: c[2], cf: c[3] });
@@ -188,4 +218,4 @@ function tables(lens, meta, w, h) {
   };
 }
 
-module.exports = { findLens, byId, search, tables, cropFactor, _db: db };
+module.exports = { findLens, byId, search, tables, cropFactor, setDir, reload, info, resetToBuiltin, _db: db };

@@ -17,6 +17,7 @@ const ITEMS = {
   vorgaben: 'Eigene Vorgaben (Entwicklung und Export)',
   einstellungen: 'Einstellungen (Export, Import, Ansicht, Fensterposition, Fotograf/Copyright)',
   ki: 'Heruntergeladenes KI-Modell',
+  objektive: 'Aktualisierte Objektivprofile',
   protokoll: 'Protokoll und Absturzberichte'
 };
 const DEFAULT_ITEMS = { verlauf: true, cache: true };
@@ -77,6 +78,7 @@ function run(dir, items, opts = {}) {
     done.push('cache');
   }
   if (items.ki) { rm(path.join(dir, 'models')); done.push('ki'); }
+  if (items.objektive) { rm(path.join(dir, 'lensfun.json')); done.push('objektive'); }
   if (items.protokoll) { rm(path.join(dir, 'logs')); rm(path.join(dir, 'Crashpad')); done.push('protokoll'); }
   return done;
 }

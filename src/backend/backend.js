@@ -34,6 +34,7 @@ function init(opts = {}) {
   if (opts.dataDir) { dataDir = opts.dataDir; cacheDir = path.join(dataDir, 'cache'); }
   fs.mkdirSync(cacheDir, { recursive: true });
   ai.init(dataDir);
+  lensfun.setDir(dataDir);
   raw.configure({ resourcesDir: opts.resourcesDir });
   const st = readSettingsSync();
   if (st.dcrawPath) raw.configure({ dcrawPath: st.dcrawPath });
@@ -846,7 +847,22 @@ async function aiSky(file, lensFlags, box) {
   return P.placeMaskInBox(P.decodeMaskGrid(m), { x: 0, y: 0, w: 1, h: 1 }, box, img.w / img.h);
 }
 
+// ------------------------------------------------------------ Objektivprofile aktualisieren (ab 1.9.5)
+// Nur auf Knopfdruck in den Einstellungen – sonst geht Lucerna nicht ins Internet.
+function lensDbChanged() {
+  lensfun.reload();
+  lensResolved.clear(); correctedCache.clear(); previewCache.clear(); fullCache = { key: null, p: null };
+}
+function lensDbInfo() { return lensfun.info(); }
+async function lensDbUpdate(progress) {
+  const r = await require('./lensfun-update').update(dataDir, progress);
+  lensDbChanged();
+  return Object.assign(r, lensfun.info());
+}
+function lensDbReset() { lensfun.resetToBuiltin(); lensDbChanged(); return lensfun.info(); }
+
 module.exports = {
+  lensDbInfo, lensDbUpdate, lensDbReset,
   convertImages, mergeImages, lensSearch,
   moveFiles, restoreFiles, findCards, scanImport, runImport,
   aiStatus, aiDownloadModel, aiSubject, aiSky,
