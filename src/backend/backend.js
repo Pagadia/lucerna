@@ -493,6 +493,46 @@ async function processFull(img, settings) {
   return { w: ow, h: oh, data: new Uint16Array(outSab) };
 }
 
+// ------------------------------------------------------------ Text- und Bildebenen (ab 2.0)
+const FONT_DIR = path.join(__dirname, '..', 'renderer', 'fonts');
+const escMarkup = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Ebene als RGBA8-Bild für ein Ausgabebild outW×outH → { data, w, h, left, top }
+async function renderLayer(l, outW, outH) {
+  let r;
+  if (l.type === 'text') {
+    const f = P.fontById(l.font), px = P.textPx(l, outH);
+    const file = path.join(FONT_DIR, (l.bold && f.bold) || f.file);
+    const col = /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '#ffffff';
+    r = await sharp({ text: { text: '<span foreground="' + col + '">' + escMarkup(l.text) + '</span>', font: f.pango + ' ' + px, fontfile: file, rgba: true, dpi: 72 } })
+      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  } else {
+    if (!l.path || !fs.existsSync(l.path)) throw new Error('Bild der Ebene „' + (l.name || '') + '“ nicht gefunden: ' + l.path);
+    r = await sharp(l.path, { limitInputPixels: false }).rotate().toColourspace('srgb').ensureAlpha()
+      .resize({ width: P.imagePx(l, outW), kernel: 'lanczos3' }).raw().toBuffer({ resolveWithObject: true });
+  }
+  const w = r.info.width, h = r.info.height;
+  return { data: r.data, w, h, left: Math.round(l.x * outW - w / 2), top: Math.round(l.y * outH - h / 2) };
+}
+// Alle sichtbaren Text- und Bildebenen auf das fertige Bild legen (RGB16, sRGB)
+async function applyLayers(out, layers, warn) {
+  for (const l of layers || []) {
+    if (!P.layerVisible(l)) continue;
+    try {
+      const o = await renderLayer(l, out.w, out.h);
+      P.compositeOverlay(out.data, out.w, out.h, o.data, o.w, o.h, o.left, o.top, Math.max(0, Math.min(100, +l.opacity)) / 100, l.blend || 'normal');
+    } catch (e) { if (warn) warn(e.message); }
+  }
+  return out;
+}
+// Bild einer Bildebene für die Vorschau (verkleinert, als data-URL)
+async function layerImage(file, maxLong) {
+  if (!file || !fs.existsSync(file)) return null;
+  const m = maxLong || 1600;
+  const r = await sharp(file, { limitInputPixels: false }).rotate().resize(m, m, { fit: 'inside', withoutEnlargement: true })
+    .toColourspace('srgb').png().toBuffer({ resolveWithObject: true });
+  return { url: 'data:image/png;base64,' + r.data.toString('base64'), w: r.info.width, h: r.info.height };
+}
+
 function uniquePath(p) {
   if (!fs.existsSync(p)) return p;
   const dir = path.dirname(p), ext = path.extname(p), base = path.basename(p, ext);
@@ -524,6 +564,7 @@ async function exportImages(items, opt, onProgress) {
     const report = (phase, extra) => onProgress && onProgress(Object.assign({ index: i, total: items.length, file: it.path, phase }, extra || {}));
     try {
       report('laden');
+      const warnings = [];
       let settings = it.settings;
       if (!settings) settings = (await readSidecar(it.path)).settings || {};
       const lensFlags = P.normalize(settings, kindOf(it.path) === 'raw').lens;
@@ -540,7 +581,13 @@ async function exportImages(items, opt, onProgress) {
         P.applySpots(img.data, img.w, img.h, 0, 0, img.data, img.w, img.h, spots);
       }
       report('bearbeiten');
-      const out = await processFull(img, settings);
+      let out = await processFull(img, settings);
+      const lay = P.normalize(settings, img.isRaw).layers;
+      if (lay.some(P.layerVisible)) {
+        report('ebenen');
+        if (out.data.buffer instanceof SharedArrayBuffer) out = Object.assign({}, out, { data: Uint16Array.from(out.data) });
+        await applyLayers(out, lay, (msg) => { warnings.push(msg); console.warn('Ebene: ' + msg); });
+      }
       report('speichern');
       let s = sharp(out.data, { raw: { width: out.w, height: out.h, channels: 3 }, limitInputPixels: false });
       const rz = opt.resize || { mode: 'none' };
@@ -575,8 +622,8 @@ async function exportImages(items, opt, onProgress) {
       } else if (fmt === 'avif') {
         await s.toColourspace('srgb').withIccProfile('srgb').avif({ quality: +opt.quality || 70, effort: 2 }).toFile(dest);
       }
-      results.push({ path: it.path, ok: true, dest });
-      report('fertig', { dest });
+      results.push({ path: it.path, ok: true, dest, warnings: warnings.length ? warnings : undefined });
+      report('fertig', { dest, warnings: warnings.length ? warnings : undefined });
     } catch (e) {
       results.push({ path: it.path, ok: false, error: e.message });
       report('fehler', { error: e.message });
@@ -862,6 +909,7 @@ async function lensDbUpdate(progress) {
 function lensDbReset() { lensfun.resetToBuiltin(); lensDbChanged(); return lensfun.info(); }
 
 module.exports = {
+  layerImage, renderLayer, applyLayers,
   lensDbInfo, lensDbUpdate, lensDbReset,
   convertImages, mergeImages, lensSearch,
   moveFiles, restoreFiles, findCards, scanImport, runImport,

@@ -25,6 +25,7 @@
       vignette: 0,
       lens: { dist: true, vig: true, ca: true, profile: 'auto' },
       masks: [],
+      layers: [],
       spots: [],
       curve: { rgb: [[0, 0], [1, 1]], r: [[0, 0], [1, 1]], g: [[0, 0], [1, 1]], b: [[0, 0], [1, 1]] },
       hsl: { hue: [0, 0, 0, 0, 0, 0, 0, 0], sat: [0, 0, 0, 0, 0, 0, 0, 0], lum: [0, 0, 0, 0, 0, 0, 0, 0] },
@@ -45,6 +46,7 @@
     objektiv: ['lens'],
     geometrie: ['geom'],
     masken: ['masks'],
+    ebenen: ['layers'],
     reparatur: ['spots']
   };
 
@@ -57,6 +59,7 @@
     o.lens.persp = Object.assign({}, PERSP0, (s && s.lens && s.lens.persp) || {});
     o.lens.persp.guides = (o.lens.persp.guides || []).slice(0, 8);
     o.masks = Array.isArray(s && s.masks) ? s.masks : [];
+    o.layers = Array.isArray(s && s.layers) ? s.layers.filter((l) => l && (l.type === 'text' || l.type === 'image')) : [];
     o.spots = Array.isArray(s && s.spots) ? s.spots : [];
     o.curve = Object.assign({}, d.curve, (s && s.curve) || {});
     const hs = (s && s.hsl) || {};
@@ -69,11 +72,12 @@
   function isDefault(s, isRaw) {
     const d = defaults(isRaw), n = normalize(s, isRaw);
     for (const k of Object.keys(d)) {
-      if (k === 'geom' || k === 'v' || k === 'lens' || k === 'masks' || k === 'curve' || k === 'hsl' || k === 'spots') continue;
+      if (k === 'geom' || k === 'v' || k === 'lens' || k === 'masks' || k === 'layers' || k === 'curve' || k === 'hsl' || k === 'spots') continue;
       if (n[k] !== d[k]) return false;
     }
     const g = n.geom, c = g.crop;
     if (n.masks.some(maskActive)) return false;
+    if (n.layers.some(layerVisible)) return false;
     if (n.spots.length) return false;
     if (!['rgb', 'r', 'g', 'b'].every((c) => curveIsIdentity(n.curve[c]))) return false;
     if ([...n.hsl.hue, ...n.hsl.sat, ...n.hsl.lum].some((v) => v)) return false;
@@ -302,13 +306,14 @@
     }
     return { w, h, data: g };
   }
-  function maskActive(m) { if (!m || m.hidden) return false; const a = m.adj || {}; return MASK_ADJ.some((k) => a[k]); }
+  function maskActive(m) { if (!m || m.hidden || m.opacity === 0) return false; const a = m.adj || {}; return MASK_ADJ.some((k) => a[k]); }
+  const maskOpacity = (m) => (m.opacity == null ? 1 : Math.max(0, Math.min(100, +m.opacity || 0)) / 100);
   // Bereitet Masken für das Rendern vor: Raster oder Formel
   function prepareMasks(masks, fullW, fullH) {
     const out = [];
     for (const m of masks || []) {
       if (!maskActive(m)) continue;
-      const pm = { m, adj: Object.assign(maskAdjDefaults(), m.adj), invert: !!m.invert, type: m.type };
+      const pm = { m, adj: Object.assign(maskAdjDefaults(), m.adj), invert: !!m.invert, type: m.type, op: maskOpacity(m) };
       if (m.type === 'brush') pm.grid = rasterBrush(m.strokes, fullW, fullH);
       else if (m.type === 'bitmap') { if (!m.bitmap) continue; pm.grid = decodeMaskGrid(m.bitmap); }
       else if (m.type === 'linear') {
@@ -325,7 +330,7 @@
   }
   // Maskengewichte als Bild (für die rote Einblendung)
   function maskWeights(mask, w, h, fullW, fullH) {
-    const m = Object.assign({}, mask, { hidden: false, adj: { exposure: 1 } });
+    const m = Object.assign({}, mask, { hidden: false, opacity: 100, adj: { exposure: 1 } });
     const pm = prepareMasks([m], fullW || w, fullH || h)[0];
     const out = new Float32Array(w * h);
     if (!pm) return out;
@@ -905,6 +910,7 @@
         if (pm.grid) guideRow(pm.grid, v, sw, row, null, full);
         else for (let x = 0; x < sw; x++) row[x] = pm.fn((x + full.ox) * invW, v);
         if (pm.invert) for (let x = 0; x < sw; x++) row[x] = 1 - row[x];
+        if (pm.op !== 1) for (let x = 0; x < sw; x++) row[x] *= pm.op;
       }
       for (let x = 0; x < sw; x++) {
         // lokale Anpassungen aus Masken aufsummieren
@@ -1375,6 +1381,74 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- Ebenen (Text, Bild) – ab 2.0
+  // Text- und Bildebenen liegen über dem fertig entwickelten, zugeschnittenen Bild.
+  // Position x/y = Mitte der Ebene, relativ zum Ausgabebild (0…1).
+  // Text: size = Schrifthöhe in % der Bildhöhe. Bild: scale = Breite in % der Bildbreite.
+  const BLEND_MODES = [
+    ['normal', 'Normal', 'source-over'], ['multiply', 'Multiplizieren', 'multiply'], ['screen', 'Negativ multiplizieren', 'screen'],
+    ['overlay', 'Ineinanderkopieren', 'overlay'], ['soft-light', 'Weiches Licht', 'soft-light'], ['hard-light', 'Hartes Licht', 'hard-light'],
+    ['darken', 'Abdunkeln', 'darken'], ['lighten', 'Aufhellen', 'lighten'], ['difference', 'Differenz', 'difference']
+  ];
+  const FONTS = [
+    { id: 'klar', label: 'Klar (Poppins)', family: 'Lucerna Poppins', file: 'Poppins-Regular.ttf', bold: 'Poppins-Bold.ttf', pango: 'Poppins' },
+    { id: 'klassisch', label: 'Klassisch (Crimson Text)', family: 'Lucerna Crimson', file: 'CrimsonText-Regular.ttf', bold: 'CrimsonText-Bold.ttf', pango: 'Crimson Text' },
+    { id: 'kraeftig', label: 'Kräftig (Anton)', family: 'Lucerna Anton', file: 'Anton-Regular.ttf', bold: null, pango: 'Anton' }
+  ];
+  const fontById = (id) => FONTS.find((f) => f.id === id) || FONTS[0];
+  function layerDefaults(type) {
+    const base = { opacity: 100, blend: 'normal', hidden: false, x: 0.5, y: 0.5 };
+    if (type === 'text') return Object.assign(base, { type, text: '© Name', font: 'klar', bold: false, color: '#ffffff', size: 4, x: 0.88, y: 0.93, opacity: 85 });
+    return Object.assign(base, { type: 'image', path: '', scale: 20, x: 0.85, y: 0.85 });
+  }
+  function layerVisible(l) {
+    if (!l || l.hidden || !(l.opacity > 0)) return false;
+    return l.type === 'text' ? !!String(l.text || '').trim() : !!l.path;
+  }
+  // Schriftgröße in Pixeln für ein Ausgabebild der Höhe outH
+  const textPx = (l, outH) => Math.max(4, Math.round((Math.max(0.3, +l.size || 4) / 100) * outH));
+  // Breite einer Bildebene in Pixeln
+  const imagePx = (l, outW) => Math.max(1, Math.round((Math.max(0.5, +l.scale || 20) / 100) * outW));
+  // Füllmethoden nach W3C „Compositing and Blending“ (gleich wie im Browser-Canvas)
+  function blendCh(mode, b, s) {
+    switch (mode) {
+      case 'multiply': return b * s;
+      case 'screen': return b + s - b * s;
+      case 'overlay': return b <= 0.5 ? 2 * s * b : 1 - 2 * (1 - s) * (1 - b);
+      case 'hard-light': return s <= 0.5 ? 2 * s * b : 1 - 2 * (1 - s) * (1 - b);
+      case 'soft-light': {
+        if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b);
+        const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b);
+        return b + (2 * s - 1) * (d - b);
+      }
+      case 'darken': return b < s ? b : s;
+      case 'lighten': return b > s ? b : s;
+      case 'difference': return b > s ? b - s : s - b;
+      default: return s;
+    }
+  }
+  /**
+   * Legt ein RGBA8-Bild (rgba, ow×oh) an Position left/top auf ein RGB16-Bild (base, W×H).
+   * opacity 0…1, mode aus BLEND_MODES. Beide Bilder in sRGB-Werten.
+   */
+  function compositeOverlay(base, W, H, rgba, ow, oh, left, top, opacity, mode) {
+    const x0 = Math.max(0, left), y0 = Math.max(0, top), x1 = Math.min(W, left + ow), y1 = Math.min(H, top + oh);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const j = ((y - top) * ow + (x - left)) * 4;
+        const a = rgba[j + 3] / 255 * opacity;
+        if (a <= 0) continue;
+        const i = (y * W + x) * 3;
+        for (let k = 0; k < 3; k++) {
+          const cb = base[i + k] / 65535, cs = rgba[j + k] / 255;
+          const v = (1 - a) * cb + a * blendCh(mode, cb, cs);
+          base[i + k] = (v < 0 ? 0 : v > 1 ? 1 : v) * 65535 + 0.5;
+        }
+      }
+    }
+    return base;
+  }
+
   // ---------------------------------------------------------------- Geometrie
   // Rahmen = Bild nach 90°-Drehung; Ausrichten dreht den Inhalt im Rahmen und
   // vergrößert ihn so, dass keine leeren Ecken entstehen.
@@ -1488,6 +1562,7 @@
     buildGuides, render, histogram,
     frameSize, coverScale, frameToSourceFn, applyGeometry, cropInSource,
     srgb8ToLinear16, srgb16ToLinear16, oetf, eotf,
+    BLEND_MODES, FONTS, fontById, layerDefaults, layerVisible, textPx, imagePx, blendCh, compositeOverlay,
     lensTables, correctLens, perspActive, perspMatrix, perspRaw, solvePerspective, perspLineAngle, m3apply, m3inv, autoSettings, noiseForIso,
     MASK_ADJ, maskAdjDefaults, prepareMasks, maskWeights, encodeMaskGrid, decodeMaskGrid, sourceToFrameFn,
     detectSky, refineMask, displaySmall,

@@ -9,6 +9,7 @@ Lucerna selbst steht unter der GNU General Public License v3.0. Folgende Kompone
 | ONNX Runtime (onnxruntime-node) | Ausführen des KI-Modells | MIT | https://github.com/microsoft/onnxruntime |
 | sharp / libvips | Bildverarbeitung | Apache 2.0 / LGPL 3.0 | https://sharp.pixelplumbing.com |
 | Electron | Programmgerüst | MIT | https://www.electronjs.org |
+| Schriften Poppins, Crimson Text, Anton (`src/renderer/fonts`) | Text-Ebenen | SIL Open Font License 1.1 (Lizenztexte im selben Ordner) | https://fonts.google.com |
 | Lensfun-Datenbank (`src/backend/data/lensfun.json`) | Objektivprofile (Verzeichnung, Vignettierung, Farbsäume) | CC BY-SA 3.0 | https://lensfun.github.io |
 
 ## Hinweise

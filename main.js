@@ -225,7 +225,7 @@ function buildMenu() {
     SEP,
     item('Zuschneiden & Ausrichten', 'crop', 'R'),
     item('Perspektive – Hilfslinien', 'persp', 'T'),
-    item('Masken', 'masks', 'M'),
+    item('Ebenen', 'masks', 'M'),
     item('Retusche', 'spots', 'Q'),
     item('Weißabgleich-Pipette', 'wb', 'W'),
     SEP,
@@ -324,7 +324,7 @@ app.whenReady().then(() => {
     }
   });
 
-  const ALLOWED = ['lensDbInfo', 'lensDbReset', 'status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
+  const ALLOWED = ['layerImage', 'lensDbInfo', 'lensDbReset', 'status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
     'readSidecar', 'writeSidecar', 'saveEditedThumb', 'clearCache', 'loadPreview', 'loadRegion', 'getMetaBatch',
     'aiStatus', 'aiSubject', 'aiSky', 'moveFiles', 'restoreFiles', 'findCards', 'scanImport'];
   ipcMain.handle('lucerna', async (e, name, ...args) => {
@@ -352,6 +352,11 @@ app.whenReady().then(() => {
         } catch (err) { throw wrapErr(err); }
       case 'pickFolder': {
         const r = await dialog.showOpenDialog(win, { title: args[0] || 'Ordner wählen', properties: ['openDirectory'] });
+        return r.canceled ? null : r.filePaths[0];
+      }
+      case 'pickImage': {
+        const r = await dialog.showOpenDialog(win, { title: args[0] || 'Bild für die Ebene wählen', properties: ['openFile'],
+          filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'tif', 'tiff', 'gif', 'svg'] }] });
         return r.canceled ? null : r.filePaths[0];
       }
       case 'pickFile': {

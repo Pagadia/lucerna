@@ -509,7 +509,7 @@ function modal(title, body, buttons, opts = {}) {
   return { close, root: m, foot };
 }
 
-const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt, Drehung & Perspektive', masken: 'Masken' };
+const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt, Drehung & Perspektive', masken: 'Einstellungsebenen (Masken)', ebenen: 'Text- und Bildebenen' };
 function chooseGroups(title, defaults, cb) {
   const boxes = {};
   const body = el('div', null, el('p', { class: 'note' }, 'Welche Einstellungen sollen übernommen werden?'),
@@ -657,13 +657,14 @@ async function runExport(paths, o) {
   const line = el('div', { class: 'note' }, 'Starte…');
   const log = el('div', { class: 'note', style: 'max-height:160px;overflow:auto;margin-top:8px' });
   const dlg = modal('Export läuft', el('div', null, line, bar, log), [], { locked: true, width: '520px' });
-  const phases = { laden: 'Lade', bearbeiten: 'Bearbeite', speichern: 'Speichere', fertig: 'Fertig', fehler: 'Fehler' };
+  const phases = { laden: 'Lade', bearbeiten: 'Bearbeite', ebenen: 'Setze Ebenen ein', speichern: 'Speichere', fertig: 'Fertig', fehler: 'Fehler' };
   const onProg = (p) => {
     const name = (byPath(p.file) || {}).name || p.file;
     line.textContent = `${phases[p.phase] || p.phase}: ${name} (${p.index + 1} von ${p.total})`;
-    const frac = (p.index + ({ laden: 0.1, bearbeiten: 0.4, speichern: 0.8, fertig: 1, fehler: 1 }[p.phase] || 0)) / p.total;
+    const frac = (p.index + ({ laden: 0.1, bearbeiten: 0.4, ebenen: 0.7, speichern: 0.8, fertig: 1, fehler: 1 }[p.phase] || 0)) / p.total;
     bar.firstChild.style.width = (frac * 100).toFixed(1) + '%';
     if (p.phase === 'fertig') log.append(el('div', { class: 'okline' }, '✓ ' + name));
+    if (p.phase === 'fertig' && p.warnings) for (const w of p.warnings) log.append(el('div', { class: 'errline' }, '⚠ ' + name + ': ' + w));
     if (p.phase === 'fehler') log.append(el('div', { class: 'errline' }, '✕ ' + name + ': ' + p.error));
   };
   exportListener = onProg;

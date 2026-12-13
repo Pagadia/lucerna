@@ -62,3 +62,39 @@ test('Perspektive geführt: bekannte Verzerrung wird wiedergefunden', () => {
   const r1 = P.solvePerspective(w, h, { rot: 0 }, [{ t: 'v', a: [0.5, 0.2], b: [0.52, 0.8] }]);
   assert.equal(r1.v, 0); assert.equal(r1.h, 0); assert.ok(Math.abs(r1.angle - Math.atan2(0.02 * w, 0.6 * h) * 180 / Math.PI) < 0.2, JSON.stringify(r1));
 });
+
+// ---- Ebenen (2.0)
+test('Ebenen: Füllmethoden wie im Browser-Canvas', () => {
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(near(P.blendCh('multiply', 0.5, 0.4), 0.2));
+  assert.ok(near(P.blendCh('screen', 0.5, 0.4), 0.7));
+  assert.ok(near(P.blendCh('overlay', 0.25, 0.6), 2 * 0.6 * 0.25));
+  assert.ok(near(P.blendCh('hard-light', 0.25, 0.6), 1 - 2 * 0.4 * 0.75));
+  assert.ok(near(P.blendCh('darken', 0.3, 0.6), 0.3) && near(P.blendCh('lighten', 0.3, 0.6), 0.6));
+  assert.ok(near(P.blendCh('difference', 0.3, 0.6), 0.3));
+  assert.ok(near(P.blendCh('soft-light', 0.5, 0.5), 0.5));
+});
+test('Ebenen: Überlagern mit Deckkraft und Rand', () => {
+  const W = 4, H = 3, base = new Uint16Array(W * H * 3).fill(32768);
+  const ov = new Uint8Array(2 * 2 * 4); for (let i = 0; i < 4; i++) { ov[i * 4] = 255; ov[i * 4 + 3] = 255; }
+  P.compositeOverlay(base, W, H, ov, 2, 2, 3, 2, 0.5, 'normal'); // ragt rechts/unten hinaus
+  const px = (x, y) => Array.from(base.slice((y * W + x) * 3, (y * W + x) * 3 + 3));
+  assert.deepEqual(px(0, 0), [32768, 32768, 32768]);
+  const p = px(3, 2); assert.ok(Math.abs(p[0] - (0.5 * 32768 + 0.5 * 65535)) < 2 && Math.abs(p[1] - 16384) < 2, JSON.stringify(p));
+});
+test('Ebenen: Deckkraft einer Einstellungsebene', () => {
+  const m = { id: 'a', type: 'radial', cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, feather: 0.01, adj: { exposure: 1 } };
+  const pm = P.prepareMasks([Object.assign({}, m, { opacity: 40 })], 10, 10)[0];
+  assert.equal(pm.op, 0.4);
+  assert.equal(P.prepareMasks([Object.assign({}, m, { opacity: 0 })], 10, 10).length, 0);
+  assert.equal(P.prepareMasks([m], 10, 10)[0].op, 1);
+});
+test('Ebenen: Text-/Bildebenen in normalize und isDefault', () => {
+  const t = Object.assign(P.layerDefaults('text'), { id: 'x' });
+  const n = P.normalize({ layers: [t, { type: 'unsinn' }] }, true);
+  assert.equal(n.layers.length, 1);
+  assert.equal(P.isDefault({ layers: [t] }, true), false);
+  assert.equal(P.isDefault({ layers: [Object.assign({}, t, { hidden: true })] }, true), true);
+  assert.equal(P.textPx({ size: 5 }, 2000), 100);
+  assert.equal(P.imagePx({ scale: 25 }, 4000), 1000);
+});

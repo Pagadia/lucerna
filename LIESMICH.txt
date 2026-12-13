@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 1.9.5.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 2.0.0.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,29 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 2.0
+----------
+- Ebenen: Der bisherige Bereich „Masken“ heißt jetzt „Ebenen“ (Taste M) und
+  zeigt alle Ebenen in einer Liste – oben die zuletzt aufgetragene, unten das
+  Foto selbst („Hintergrund“).
+  · Einstellungsebenen (bisher Masken): Pinsel, Verlauf, Radial, Motiv und
+    Himmel – jetzt mit eigener Deckkraft, umbenennbar (Doppelklick) und in
+    der Reihenfolge verschiebbar.
+  · Neu: Textebenen, z. B. als Wasserzeichen „© Name“. Drei mitgelieferte
+    Schriften (Klar, Klassisch, Kräftig), Fett, Farbe, Größe.
+  · Neu: Bildebenen, z. B. ein Logo als PNG mit Transparenz.
+  · Text- und Bildebenen im Foto verschieben und an den Ecken skalieren,
+    oder per Klick an eine von neun Positionen setzen. Deckkraft und
+    Füllmethoden (Multiplizieren, Negativ multiplizieren, Ineinanderkopieren,
+    Weiches/Hartes Licht, Abdunkeln, Aufhellen, Differenz).
+  · Größe und Position sind relativ zum Bild gespeichert und kommen beim
+    Export in jeder Ausgabegröße gleich heraus.
+  · Kopieren/Einfügen kennt die neue Gruppe „Text- und Bildebenen“ – so
+    wandert ein Wasserzeichen schnell auf viele Fotos.
+- Anleitung komplett überarbeitet: Schnellstart mit beschriftetem Überblick,
+  Begriffe für Einsteiger, neue Bilder zu allen Bereichen, „Was ist neu?“.
 
 
 NEU IN 1.9.5
@@ -343,7 +366,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-1.9.5-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-2.0.0-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:

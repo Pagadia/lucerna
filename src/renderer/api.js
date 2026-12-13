@@ -55,6 +55,8 @@
     getMetaBatch: (paths) => call('getMetaBatch', paths),
     aiStatus: () => call('aiStatus'),
     aiDownloadModel: () => call('aiDownloadModel'),
+    layerImage: (f, m) => call('layerImage', f, m || 1600),
+    pickImage: (title) => native ? native.invoke('pickImage', title) : Promise.resolve(window.prompt(title || 'Bildpfad eingeben:')),
     lensDbInfo: () => call('lensDbInfo'),
     lensDbUpdate: () => call('lensDbUpdate'),
     lensDbReset: () => call('lensDbReset'),

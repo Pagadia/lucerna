@@ -95,7 +95,7 @@ const Dev = (() => {
     S.s = P.normalize(sc.settings, img.isRaw);
     S.lens = img.lens || { available: false };
     S.imgPersp = img._persp || null; S.perspBase = null; S.perspLive = null;
-    S.selMask = null; S.overlay = null;
+    S.selMask = null; S.selLayer = null; S.overlay = null;
     S.edited0 = !P.isDefault(S.s, img.isRaw);
     S.hist = [{ label: S.edited0 ? 'Gespeicherter Stand' : 'Original', s: clone(S.s) }]; S.hIdx = 0;
     installImage(img, 'i' + tok);
@@ -254,6 +254,7 @@ const Dev = (() => {
     ctx.beginPath();
     if (S.cropMode) ctx.rect(0, 0, W, H); else ctx.rect(vr.x, vr.y, vr.w, vr.h);
     ctx.clip();
+    ctx.save();
     applyFrameTransform(ctx, sw, sh, g);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(src, -sw / 2, -sh / 2, sw, sh);
@@ -273,6 +274,9 @@ const Dev = (() => {
     }
     if (S.maskMode && S.overlay && S.showOverlay && !S.before) ctx.drawImage(S.overlay, -sw / 2, -sh / 2, sw, sh);
     ctx.restore();
+    if (!S.before) drawLayers(ctx, W, H, cr);
+    ctx.restore();
+    if (!S.before && S.selLayer && !S.cropMode) drawLayerGizmo(ctx);
     if (S.cropMode) drawCropOverlay(ctx);
     if ((S.perspMode || S.perspLive) && !S.before) drawPerspOverlay(ctx);
     if (S.maskMode && !S.before) drawMaskGizmos(ctx);
@@ -467,7 +471,7 @@ const Dev = (() => {
     ] },
     { id: 'curve', title: 'Gradationskurve', custom: true },
     { id: 'hsl', title: 'Farbmischer (HSL)', custom: true },
-    { id: 'masks', title: 'Masken', custom: true },
+    { id: 'masks', title: 'Ebenen', custom: true },
     { id: 'spots', title: 'Retusche', custom: true },
     { id: 'crop', title: 'Zuschneiden & Ausrichten', custom: true },
     { id: 'persp', title: 'Perspektive', custom: true },
@@ -495,7 +499,7 @@ const Dev = (() => {
       head.addEventListener('click', () => {
         box.classList.toggle('open');
         if (pnl.id === 'crop') setCropMode(box.classList.contains('open'));
-        if (pnl.id === 'masks') setMaskMode(box.classList.contains('open'));
+        if (pnl.id === 'masks') { if (box.classList.contains('open')) { if (!S.selLayer) setMaskMode(true); } else { setMaskMode(false); if (S.selLayer) { S.selLayer = null; renderMaskPanel(); drawView(); } } }
         if (pnl.id === 'spots') setSpotMode(box.classList.contains('open'));
       });
       if (pnl.id === 'crop') buildCropPanel(body);
@@ -836,6 +840,7 @@ const Dev = (() => {
       if (S.spotMode) { spotMouse(e, 'down'); S.spotDown = true; return; }
       if (S.cropMode) { cropMouse(e, 'down'); return; }
       if (S.perspMode) { perspMouse(e, 'down'); return; }
+      if (S.selLayer && layerMouse(e, 'down')) return;
       if (S.maskMode) { if (maskMouse(e, 'down')) S.maskDown = true; return; }
       down = { x: e.clientX, y: e.clientY, moved: false, px: S.view.px, py: S.view.py };
     });
@@ -848,6 +853,8 @@ const Dev = (() => {
       }
       if (S.cropMode) { cropMouse(e, drag ? 'move' : (e.target === c ? 'hover' : 'none')); return; }
       if (S.perspMode) { perspMouse(e, e.target === c || pdrag ? 'move' : 'none'); return; }
+      if (layerDrag) { layerMouse(e, 'move'); return; }
+      if (S.selLayer && e.target === c) layerMouse(e, 'hover');
       if (S.spotMode) { if (S.spotDown) spotMouse(e, 'move'); else if (e.target === c) spotMouse(e, 'hover'); else if (spotHover) { spotHover = null; drawView(); } return; }
       if (S.boxPick) { if (S.boxDown) boxPickMouse(e, 'move'); return; }
       if (S.maskMode) {
@@ -868,6 +875,7 @@ const Dev = (() => {
     });
     window.addEventListener('mouseup', (e) => {
       if (pan) { pan = null; $('#stage').classList.remove('panning'); return; }
+      if (layerDrag) { layerMouse(e, 'up'); return; }
       if (S.spotMode) { if (S.spotDown) { S.spotDown = false; spotMouse(e, 'up'); } return; }
       if (S.boxPick) { if (S.boxDown) { S.boxDown = false; boxPickMouse(e, 'up'); } return; }
       if (S.maskMode) { if (S.maskDown) { S.maskDown = false; maskMouse(e, 'up'); } return; }
@@ -1266,7 +1274,7 @@ const Dev = (() => {
       m.type === 'bitmap' ? { label: 'Rahmen neu ziehen und erkennen', onclick: () => { selectMask(m.id); ensureAi(m.kind).then((ok) => ok && startBoxPick(m.kind, m.id)); } } : null,
       m.type === 'bitmap' && m.box ? { label: 'Neu erkennen', onclick: () => redetect(m) } : null,
       m.type === 'bitmap' && m.box ? { label: 'Rahmen entfernen (ganzes Bild)', onclick: () => { m.box = null; redetect(m); } } : null,
-      { label: 'Duplizieren', onclick: () => { const c = JSON.parse(JSON.stringify(m)); c.id = newId(); c.name = m.name + ' (Kopie)'; S.s.masks = [...S.s.masks, c]; S.selMask = c.id; commit('Maske dupliziert'); renderMaskPanel(); updateOverlay(); drawView(); scheduleRender(); } },
+      { label: 'Duplizieren', onclick: () => { const c = JSON.parse(JSON.stringify(m)); c.id = newId(); c.name = m.name + ' (Kopie)'; S.s.masks = [...S.s.masks, c]; S.selLayer = null; S.selMask = c.id; commit('Maske dupliziert'); renderMaskPanel(); updateOverlay(); drawView(); scheduleRender(); } },
       { label: 'Löschen', key: 'Entf', danger: true, onclick: () => deleteMask(m.id) }
     ];
   }
@@ -1297,7 +1305,7 @@ const Dev = (() => {
       { label: 'Auto', key: 'Strg+U', onclick: runAuto },
       { label: 'Weißabgleich hier aufnehmen', onclick: () => pickWB(e) },
       { label: 'Werkzeug', submenu: [
-        { label: 'Masken', key: 'M', checked: S.maskMode, onclick: () => setMaskMode(!S.maskMode) },
+        { label: 'Ebenen', key: 'M', checked: S.maskMode, onclick: () => setMaskMode(!S.maskMode) },
         { label: 'Retusche', key: 'Q', checked: S.spotMode, onclick: () => setSpotMode(!S.spotMode) },
         { label: 'Zuschneiden & Ausrichten', key: 'R', checked: S.cropMode, onclick: () => setCropMode(!S.cropMode) },
         { label: 'Perspektive – Hilfslinien', key: 'T', checked: S.perspMode, onclick: () => setPerspMode(!S.perspMode) },
@@ -1652,17 +1660,23 @@ const Dev = (() => {
   const selMask = () => (S.s && S.selMask ? S.s.masks.find((m) => m.id === S.selMask) : null);
   function buildMaskPanel(body) {
     const add = (type, label, title) => el('button', { title, onclick: () => addMask(type) }, label);
-    maskUI.list = el('div', { class: 'list masks' });
+    maskUI.list = el('div', { class: 'list masks layers' });
     maskUI.edit = el('div', { class: 'mask-edit hidden' });
+    layerUI.edit = el('div', { class: 'layer-edit hidden' });
     body.append(
-      el('div', { class: 'grp' }, 'Neue Maske'),
+      el('div', { class: 'grp' }, 'Neue Einstellungsebene'),
       el('div', { class: 'seg mask-new' },
         add('brush', '🖌 Pinsel', 'Bereich mit dem Pinsel malen (B)'),
         add('linear', '▤ Verlauf', 'Linearer Verlauf, z. B. für den Himmel'),
         add('radial', '◯ Radial', 'Kreis/Oval, z. B. um ein Gesicht'),
         add('subject', '✦ Motiv', 'Hauptmotiv per KI auswählen (lokal)'),
         add('sky', '✦ Himmel', 'Himmel automatisch auswählen (lokal)')),
-      maskUI.list, maskUI.edit);
+      el('div', { class: 'grp' }, 'Neue Text- oder Bildebene'),
+      el('div', { class: 'seg mask-new' },
+        el('button', { title: 'Text oder Wasserzeichen über das Foto legen', onclick: () => addLayer('text') }, 'T Text'),
+        el('button', { title: 'Ein Bild oder PNG (z. B. Logo) über das Foto legen', onclick: () => addLayer('image') }, '▣ Bild …')),
+      maskUI.list, maskUI.edit, layerUI.edit);
+    buildLayerEdit();
     // Bearbeitungsbereich
     const inv = el('input', { type: 'checkbox' });
     inv.onchange = () => { const m = selMask(); if (!m) return; m.invert = inv.checked; commit('Maske umgekehrt'); updateOverlay(); scheduleRender(); };
@@ -1690,24 +1704,65 @@ const Dev = (() => {
       put: (v) => { const m = selMask(); if (m) m.adj[k] = v; },
       def: () => 0, enabled: () => !!selMask()
     }));
+    const opItem = buildItem({ key: 'm.opacity', label: 'Deckkraft der Ebene', min: 0, max: 100,
+      get: () => { const m = selMask(); return m ? (m.opacity == null ? 100 : m.opacity) : 100; },
+      put: (v) => { const m = selMask(); if (m) m.opacity = v; }, def: () => 100, enabled: () => !!selMask() });
     maskUI.edit.append(
       el('div', { class: 'row gap', style: 'margin:6px 0 2px' }, el('label', { class: 'check', style: 'margin:0' }, inv, 'Umkehren'), el('span', { class: 'spacer' }), el('label', { class: 'check', style: 'margin:0' }, ov, 'Maske zeigen (O)')),
       maskUI.brushBox, maskUI.radialBox,
-      el('div', { class: 'grp' }, 'Anpassungen in der Maske'), ...adjItems,
+      el('div', { class: 'grp' }, 'Anpassungen in dieser Ebene'), ...adjItems, opItem,
+      layerOrderRow(() => moveMask(-1), () => moveMask(1), (ev) => { const m = selMask(); if (m) Menu.show(ev, maskMenu(m)); }),
       el('p', { class: 'note', id: 'maskHint', style: 'font-size:11.5px;color:#777;margin:8px 0 0;line-height:1.45' }));
   }
-  function setErase(on) { S.brush.erase = on; maskUI.paint.classList.toggle('on', !on); maskUI.erase.classList.toggle('on', on); }
+  // Reihenfolge-Knöpfe (nach oben = weiter vorne in der Liste)
+  function layerOrderRow(up, down, more) {
+    return el('div', { class: 'row-btns layer-order' },
+      el('button', { title: 'Ebene eine Stufe nach oben', onclick: up }, '▲ Nach oben'),
+      el('button', { title: 'Ebene eine Stufe nach unten', onclick: down }, '▼ Nach unten'),
+      more ? el('button', { title: 'Weitere Befehle', onclick: (ev) => more(ev) }, '⋯') : null);
+  }
+  function moveMask(dir) {
+    const i = S.s.masks.findIndex((m) => m.id === S.selMask);
+    if (i < 0) return;
+    const j = i - dir; // Liste zeigt die oberste (letzte) Ebene zuerst
+    if (j < 0 || j >= S.s.masks.length) return;
+    const a = S.s.masks.slice(); [a[i], a[j]] = [a[j], a[i]]; S.s.masks = a;
+    commit('Ebene verschoben'); renderMaskPanel(); scheduleRender();
+  }
+  const TYPE_ICON = { brush: '🖌', linear: '▤', radial: '◯', bitmap: '✦', text: 'T', image: '▣' };
   function renderMaskPanel() {
     if (!maskUI.list) return;
     const list = maskUI.list; list.innerHTML = '';
-    const masks = (S.s && S.s.masks) || [];
-    if (!masks.length) list.append(el('div', { class: 'empty' }, 'Noch keine Masken. Wähle oben eine Art.'));
-    masks.forEach((m) => {
-      list.append(el('div', { class: 'item' + (m.id === S.selMask ? ' active' : ''), dataset: { mask: m.id }, onclick: () => selectMask(m.id) },
-        el('span', { class: 'eye', title: m.hidden ? 'Einblenden' : 'Ausblenden', onclick: (e) => { e.stopPropagation(); m.hidden = !m.hidden; commit(m.hidden ? 'Maske aus' : 'Maske an'); renderMaskPanel(); scheduleRender(); } }, m.hidden ? '◌' : '●'),
-        el('span', { class: 'mname' }, m.name),
-        el('span', { class: 'x', title: 'Maske löschen', onclick: (e) => { e.stopPropagation(); deleteMask(m.id); } }, '✕')));
-    });
+    const masks = (S.s && S.s.masks) || [], layers = (S.s && S.s.layers) || [];
+    const row = (o, kind, sub) => {
+      const active = kind === 'layer' ? o.id === S.selLayer : o.id === S.selMask;
+      const toggle = (e) => {
+        e.stopPropagation(); o.hidden = !o.hidden;
+        commit(o.hidden ? 'Ebene ausgeblendet' : 'Ebene eingeblendet'); renderMaskPanel();
+        if (kind === 'layer') drawView(); else scheduleRender();
+      };
+      return el('div', { class: 'item lyr' + (active ? ' active' : '') + (o.hidden ? ' off' : ''), dataset: kind === 'layer' ? { layer: o.id } : { mask: o.id },
+        onclick: () => (kind === 'layer' ? selectLayer(o.id) : selectMask(o.id)),
+        ondblclick: () => renameItem(o, kind) },
+        el('span', { class: 'eye', title: o.hidden ? 'Einblenden' : 'Ausblenden', onclick: toggle }, o.hidden ? '◌' : '●'),
+        el('span', { class: 'lthumb t-' + (o.type || '') }, TYPE_ICON[o.type] || '•'),
+        el('span', { class: 'lname' }, el('span', { class: 'mname' }, o.name || ''), el('span', { class: 'lsub' }, sub)),
+        el('span', { class: 'x', title: 'Ebene löschen', onclick: (e) => { e.stopPropagation(); kind === 'layer' ? deleteLayer(o.id) : deleteMask(o.id); } }, '✕'));
+    };
+    const blendName = (b) => (P.BLEND_MODES.find((x) => x[0] === b) || P.BLEND_MODES[0])[1];
+    // oberste Ebene zuerst
+    for (const l of layers.slice().reverse()) {
+      const sub = (l.type === 'text' ? 'Text' : 'Bild') + ' · ' + blendName(l.blend) + ' · ' + Math.round(l.opacity == null ? 100 : l.opacity) + ' %';
+      list.append(row(l, 'layer', sub));
+    }
+    for (const m of masks.slice().reverse()) {
+      const op = m.opacity == null ? 100 : m.opacity;
+      list.append(row(m, 'mask', 'Einstellung · ' + (MASK_LABELS[m.type] || 'Maske') + (m.invert ? ' (umgekehrt)' : '') + (op !== 100 ? ' · ' + Math.round(op) + ' %' : '')));
+    }
+    list.append(el('div', { class: 'item lyr base' + (!S.selMask && !S.selLayer ? ' active' : ''), onclick: () => { S.selMask = null; S.selLayer = null; setMaskMode(false); renderMaskPanel(); drawView(); } },
+      el('span', { class: 'eye', style: 'visibility:hidden' }, '●'),
+      el('span', { class: 'lthumb t-base' }, '▦'),
+      el('span', { class: 'lname' }, el('span', { class: 'mname' }, 'Hintergrund'), el('span', { class: 'lsub' }, 'Grundentwicklung (Regler unten)'))));
     const m = selMask();
     maskUI.edit.classList.toggle('hidden', !m);
     if (m) {
@@ -1718,13 +1773,289 @@ const Dev = (() => {
         brush: 'Im Bild malen. Alt gedrückt = radieren, [ und ] ändern die Größe.',
         linear: 'Im Bild ziehen: Start = volle Wirkung, Ende = keine Wirkung. Punkte und Mittellinie lassen sich verschieben.',
         radial: 'Im Bild ziehen, um das Oval aufzuziehen. Mitte verschieben, Griffe ändern die Größe.',
-        bitmap: 'Von der KI erstellt. Rahmen im Bild an Ecken/Kanten anpassen oder verschieben – danach wird neu erkannt. Mit „Umkehren“ wirkt die Maske auf alles andere; mit einer Pinselmaske lässt sich nachbessern.'
+        bitmap: 'Von der KI erstellt. Rahmen im Bild an Ecken/Kanten anpassen oder verschieben – danach wird neu erkannt. Mit „Umkehren“ wirkt die Ebene auf alles andere; mit einer Pinsel-Ebene lässt sich nachbessern.'
       };
       $('#maskHint').textContent = hints[m.type] || '';
     }
+    syncLayerEdit();
     syncPanels();
   }
-  function selectMask(id) { S.selMask = id; renderMaskPanel(); updateOverlay(); drawView(); }
+  function renameItem(o, kind) {
+    const inp = el('input', { type: 'text', value: o.name || '' });
+    const ok = (close) => { const v = inp.value.trim(); if (!v) return; o.name = v; close(); commit('Ebene umbenannt'); renderMaskPanel(); };
+    modal('Ebene umbenennen', el('label', { class: 'field' }, 'Name', inp), [{ label: 'Abbrechen' }, { label: 'OK', primary: true, onclick: ok }], { enter: ok });
+    setTimeout(() => inp.select(), 30);
+  }
+
+  // ---------------------------------------------------------- Text- und Bildebenen (ab 2.0)
+  const layerUI = {};
+  let layerDrag = null, layerHover = null;
+  const selLayer = () => (S.s && S.selLayer ? S.s.layers.find((l) => l.id === S.selLayer) : null);
+  // Schriften einmal laden (liegen im Programm, kein Internet nötig)
+  const fontsReady = (() => {
+    const list = [];
+    for (const f of P.FONTS) {
+      list.push(new FontFace(f.family, 'url(fonts/' + f.file + ')', { weight: '400' }));
+      if (f.bold) list.push(new FontFace(f.family, 'url(fonts/' + f.bold + ')', { weight: '700' }));
+    }
+    return Promise.all(list.map((ff) => ff.load().then((x) => { document.fonts.add(x); }).catch(() => {}))).then(() => { if (S.img) drawView(); });
+  })();
+  const layerImgs = new Map(); // Pfad → { img, w, h, missing }
+  function layerImg(path) {
+    if (!path) return null;
+    let e = layerImgs.get(path);
+    if (!e) {
+      e = { img: null, loading: true };
+      layerImgs.set(path, e);
+      api.layerImage(path, 1600).then((r) => {
+        if (!r) { e.missing = true; e.loading = false; drawView(); renderMaskPanel(); return; }
+        const im = new Image();
+        im.onload = () => { e.img = im; e.w = r.w; e.h = r.h; e.loading = false; drawView(); };
+        im.src = r.url;
+      }).catch(() => { e.missing = true; e.loading = false; });
+    }
+    return e;
+  }
+  const fontCss = (l, px) => (l.bold && P.fontById(l.font).bold ? '700 ' : '400 ') + px + 'px "' + P.fontById(l.font).family + '"';
+  // Rahmen einer Ebene im Ausgabebild (Pixel des Rahmens): { x, y, w, h } (Mitte x/y)
+  function layerBox(ctx, l, OW, OH) {
+    if (l.type === 'text') {
+      const px = P.textPx(l, OH);
+      ctx.font = fontCss(l, px);
+      const m = ctx.measureText(String(l.text || ''));
+      const w = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width);
+      const h = (m.actualBoundingBoxAscent || px * 0.7) + (m.actualBoundingBoxDescent || 0);
+      return { w: Math.max(1, w), h: Math.max(1, h), m, px };
+    }
+    const e = layerImg(l.path), w = P.imagePx(l, OW);
+    const h = e && e.img ? w * e.h / e.w : w * 0.6;
+    return { w, h };
+  }
+  // Zeichnet alle Text-/Bildebenen im Rahmen-Koordinatensystem (wie der Export)
+  function drawLayers(ctx, W, H, cr) {
+    const layers = (S.s && S.s.layers) || [];
+    if (!layers.length) return;
+    const ox = cr.x * W, oy = cr.y * H, OW = cr.w * W, OH = cr.h * H;
+    for (const l of layers) {
+      if (!P.layerVisible(l)) continue;
+      const mode = (P.BLEND_MODES.find((b) => b[0] === l.blend) || P.BLEND_MODES[0])[2];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(100, l.opacity)) / 100;
+      ctx.globalCompositeOperation = mode;
+      const cx = ox + l.x * OW, cy = oy + l.y * OH;
+      if (l.type === 'text') {
+        const b = layerBox(ctx, l, OW, OH);
+        ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '#ffffff';
+        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+        const asc = b.m.actualBoundingBoxAscent || b.px * 0.7, desc = b.m.actualBoundingBoxDescent || 0;
+        ctx.fillText(String(l.text), cx - b.w / 2 + (b.m.actualBoundingBoxLeft || 0), cy + (asc - desc) / 2);
+      } else {
+        const e = layerImg(l.path);
+        if (e && e.img) { const w = P.imagePx(l, OW), h = w * e.h / e.w; ctx.drawImage(e.img, cx - w / 2, cy - h / 2, w, h); }
+      }
+      ctx.restore();
+    }
+  }
+  // Auswahlrahmen der gewählten Ebene (Bildschirm-Koordinaten)
+  function layerScreenRect(l) {
+    const v = S.vt; if (!v || !l) return null;
+    const g = S.s.geom, cr = g.crop, W = v.W, H = v.H;
+    const OW = cr.w * W, OH = cr.h * H;
+    const ctx = canvas().getContext('2d');
+    ctx.save(); const b = layerBox(ctx, l, OW, OH); ctx.restore();
+    const [x0, y0] = f2s(cr.x * W + l.x * OW - b.w / 2, cr.y * H + l.y * OH - b.h / 2);
+    const [x1, y1] = f2s(cr.x * W + l.x * OW + b.w / 2, cr.y * H + l.y * OH + b.h / 2);
+    return { x0, y0, x1, y1 };
+  }
+  function drawLayerGizmo(ctx) {
+    const l = selLayer(); if (!l || l.hidden) return;
+    const r = layerScreenRect(l); if (!r) return;
+    const d = S.vt.dpr, pad = 4 * d;
+    ctx.save();
+    ctx.setLineDash([5 * d, 4 * d]); ctx.lineWidth = 1.2 * d; ctx.strokeStyle = '#e9a640';
+    ctx.strokeRect(r.x0 - pad, r.y0 - pad, r.x1 - r.x0 + 2 * pad, r.y1 - r.y0 + 2 * pad);
+    ctx.setLineDash([]);
+    const hs = 7 * d;
+    for (const [hx, hy] of [[r.x0 - pad, r.y0 - pad], [r.x1 + pad, r.y0 - pad], [r.x0 - pad, r.y1 + pad], [r.x1 + pad, r.y1 + pad]]) {
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#e9a640'; ctx.lineWidth = 1.5 * d;
+      ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs); ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+    }
+    ctx.restore();
+  }
+  // Ziehen = verschieben, Ecken = Größe ändern
+  function layerMouse(e, type) {
+    const l = selLayer(); if (!l || !S.vt) return false;
+    const c = canvas(), rc = c.getBoundingClientRect(), d = S.vt.dpr;
+    const sx = (e.clientX - rc.left) * d, sy = (e.clientY - rc.top) * d;
+    const r = layerScreenRect(l); if (!r) return false;
+    const pad = 4 * d, tol = 9 * d;
+    const corner = [[r.x0 - pad, r.y0 - pad], [r.x1 + pad, r.y0 - pad], [r.x0 - pad, r.y1 + pad], [r.x1 + pad, r.y1 + pad]]
+      .findIndex(([hx, hy]) => Math.abs(sx - hx) <= tol && Math.abs(sy - hy) <= tol);
+    const inside = sx >= r.x0 - pad && sx <= r.x1 + pad && sy >= r.y0 - pad && sy <= r.y1 + pad;
+    if (type === 'hover') {
+      const cur = corner >= 0 ? (corner === 0 || corner === 3 ? 'nwse-resize' : 'nesw-resize') : inside ? 'move' : '';
+      if (layerHover !== cur) { layerHover = cur; c.style.cursor = cur; }
+      return false;
+    }
+    if (type === 'down') {
+      if (l.hidden || (corner < 0 && !inside)) return false;
+      const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+      layerDrag = { sx, sy, x: l.x, y: l.y, size: l.size, scale: l.scale, corner, cx, cy, d0: Math.hypot(sx - cx, sy - cy) || 1, moved: false };
+      return true;
+    }
+    if (!layerDrag) return false;
+    const D = layerDrag;
+    if (type === 'move') {
+      const v = S.vt, cr = S.s.geom.crop;
+      if (D.corner >= 0) {
+        const f = Math.max(0.05, Math.hypot(sx - D.cx, sy - D.cy) / D.d0);
+        if (l.type === 'text') l.size = Math.max(0.5, Math.min(40, Math.round(D.size * f * 10) / 10));
+        else l.scale = Math.max(1, Math.min(150, Math.round(D.scale * f * 10) / 10));
+      } else {
+        l.x = Math.round((D.x + (sx - D.sx) / v.scale / (cr.w * v.W)) * 10000) / 10000;
+        l.y = Math.round((D.y + (sy - D.sy) / v.scale / (cr.h * v.H)) * 10000) / 10000;
+      }
+      D.moved = true; drawView(); syncLayerEdit(true);
+      return true;
+    }
+    if (type === 'up') {
+      layerDrag = null;
+      if (D.moved) { commit(D.corner >= 0 ? 'Ebene skaliert' : 'Ebene verschoben'); renderMaskPanel(); }
+      return true;
+    }
+    return false;
+  }
+  function selectLayer(id) {
+    S.selLayer = id; S.selMask = null;
+    if (S.maskMode) setMaskMode(false);
+    const pm = $('#pn-masks'); if (pm) pm.classList.add('open');
+    renderMaskPanel(); drawView();
+  }
+  async function addLayer(type) {
+    if (!S.img) return;
+    const l = Object.assign(P.layerDefaults(type), { id: newId() });
+    if (type === 'text') {
+      l.name = 'Text ' + (S.s.layers.filter((x) => x.type === 'text').length + 1);
+      const st = L.settings || {};
+      l.text = st.copyright ? (/^©/.test(st.copyright) ? st.copyright : '© ' + st.copyright) : st.artist ? '© ' + st.artist : '© Name';
+    } else {
+      const f = await api.pickImage('Bild für die Ebene wählen');
+      if (!f) return;
+      l.path = f; l.name = String(f).split(/[\\/]/).pop();
+    }
+    S.s.layers = [...S.s.layers, l];
+    S.selLayer = l.id; S.selMask = null;
+    if (S.maskMode) setMaskMode(false);
+    // unten rechts mit etwas Abstand platzieren, sobald die Größe bekannt ist
+    const place = () => { anchorLayer(l, 8); drawView(); renderMaskPanel(); };
+    if (type === 'text') fontsReady.then(() => { place(); commit('Textebene hinzugefügt'); });
+    else { const e = layerImg(l.path); const t0 = Date.now(); const wait = () => (e.img || e.missing || Date.now() - t0 > 4000 ? (place(), commit('Bildebene hinzugefügt')) : setTimeout(wait, 80)); wait(); }
+    const pm = $('#pn-masks'); if (pm) pm.classList.add('open');
+    renderMaskPanel(); drawView();
+  }
+  // An einer der 9 Positionen ausrichten (pos 0…8, Abstand 3 % des Bildes)
+  function anchorLayer(l, pos) {
+    const v = S.vt; if (!v) return;
+    const cr = S.s.geom.crop, OW = cr.w * v.W, OH = cr.h * v.H;
+    const ctx = canvas().getContext('2d');
+    ctx.save(); const b = layerBox(ctx, l, OW, OH); ctx.restore();
+    const m = 0.03 * Math.min(OW, OH), col = pos % 3, row = (pos / 3) | 0;
+    const px = col === 0 ? m + b.w / 2 : col === 1 ? OW / 2 : OW - m - b.w / 2;
+    const py = row === 0 ? m + b.h / 2 : row === 1 ? OH / 2 : OH - m - b.h / 2;
+    l.x = Math.round(px / OW * 10000) / 10000; l.y = Math.round(py / OH * 10000) / 10000;
+  }
+  function deleteLayer(id) {
+    S.s.layers = S.s.layers.filter((l) => l.id !== id);
+    if (S.selLayer === id) S.selLayer = null;
+    commit('Ebene gelöscht'); renderMaskPanel(); drawView();
+  }
+  function moveLayer(dir) {
+    const i = S.s.layers.findIndex((l) => l.id === S.selLayer);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= S.s.layers.length) return;
+    const a = S.s.layers.slice(); [a[i], a[j]] = [a[j], a[i]]; S.s.layers = a;
+    commit('Ebene verschoben'); renderMaskPanel(); drawView();
+  }
+  function buildLayerEdit() {
+    const E = layerUI.edit;
+    const upd = (label) => { commit(label); renderMaskPanel(); drawView(); };
+    // Text
+    layerUI.text = el('textarea', { rows: 2, class: 'layer-text', placeholder: 'Text eingeben' });
+    layerUI.text.oninput = () => { const l = selLayer(); if (l) { l.text = layerUI.text.value; drawView(); } };
+    layerUI.text.onchange = () => { if (selLayer()) upd('Text geändert'); };
+    layerUI.font = el('select', null, ...P.FONTS.map((f) => el('option', { value: f.id }, f.label)));
+    layerUI.font.onchange = () => { const l = selLayer(); if (l) { l.font = layerUI.font.value; upd('Schrift: ' + P.fontById(l.font).label); } };
+    layerUI.bold = el('input', { type: 'checkbox' });
+    layerUI.bold.onchange = () => { const l = selLayer(); if (l) { l.bold = layerUI.bold.checked; upd(l.bold ? 'Fett an' : 'Fett aus'); } };
+    layerUI.color = el('input', { type: 'color', value: '#ffffff', class: 'layer-color' });
+    layerUI.color.oninput = () => { const l = selLayer(); if (l) { l.color = layerUI.color.value; drawView(); } };
+    layerUI.color.onchange = () => { if (selLayer()) upd('Textfarbe'); };
+    const sizeItem = buildItem({ key: 'l.size', label: 'Größe', min: 0.5, max: 40, step: 0.1, dec: 1, geom: true,
+      get: () => { const l = selLayer(); return l && l.type === 'text' ? l.size : 4; }, put: (v) => { const l = selLayer(); if (l && l.type === 'text') l.size = v; }, def: () => 4, enabled: () => !!selLayer() });
+    layerUI.textBox = el('div', null,
+      el('div', { class: 'grp' }, 'Text'), layerUI.text,
+      el('div', { class: 'row gap', style: 'margin:6px 0' }, layerUI.font, el('label', { class: 'check', style: 'margin:0' }, layerUI.bold, 'Fett'), layerUI.color),
+      sizeItem);
+    // Bild
+    layerUI.file = el('div', { class: 'note layer-file' });
+    const scaleItem = buildItem({ key: 'l.scale', label: 'Breite', min: 1, max: 150, step: 0.5, dec: 1, geom: true,
+      get: () => { const l = selLayer(); return l && l.type === 'image' ? l.scale : 20; }, put: (v) => { const l = selLayer(); if (l && l.type === 'image') l.scale = v; }, def: () => 20, enabled: () => !!selLayer() });
+    layerUI.imageBox = el('div', null,
+      el('div', { class: 'grp' }, 'Bild'), layerUI.file,
+      el('div', { class: 'row-btns' }, el('button', { onclick: async () => {
+        const l = selLayer(); if (!l) return;
+        const f = await api.pickImage('Anderes Bild wählen'); if (!f) return;
+        l.path = f; l.name = String(f).split(/[\\/]/).pop(); layerImg(f); upd('Bild ersetzt');
+      } }, 'Anderes Bild …')),
+      scaleItem);
+    // Position
+    const anchors = el('div', { class: 'anchor-grid', role: 'group', 'aria-label': 'Position' });
+    for (let i = 0; i < 9; i++) anchors.append(el('button', { title: ['oben links', 'oben Mitte', 'oben rechts', 'Mitte links', 'Mitte', 'Mitte rechts', 'unten links', 'unten Mitte', 'unten rechts'][i], onclick: () => { const l = selLayer(); if (!l) return; anchorLayer(l, i); upd('Ebene ausgerichtet'); } }));
+    // gemeinsam
+    const opItem = buildItem({ key: 'l.opacity', label: 'Deckkraft', min: 0, max: 100, geom: true,
+      get: () => { const l = selLayer(); return l ? l.opacity : 100; }, put: (v) => { const l = selLayer(); if (l) l.opacity = v; }, def: () => 100, enabled: () => !!selLayer() });
+    layerUI.blend = el('select', null, ...P.BLEND_MODES.map((b) => el('option', { value: b[0] }, b[1])));
+    layerUI.blend.onchange = () => { const l = selLayer(); if (l) { l.blend = layerUI.blend.value; upd('Füllmethode: ' + layerUI.blend.selectedOptions[0].textContent); } };
+    E.append(layerUI.textBox, layerUI.imageBox,
+      el('div', { class: 'row gap', style: 'margin:8px 0 4px;justify-content:space-between' }, el('span', null, 'Position'), anchors),
+      opItem,
+      el('label', { class: 'row gap', style: 'margin:6px 0' }, el('span', { style: 'flex:1' }, 'Füllmethode'), layerUI.blend),
+      layerOrderRow(() => moveLayer(1), () => moveLayer(-1), (ev) => { const l = selLayer(); if (l) Menu.show(ev, layerMenu(l)); }),
+      el('p', { class: 'note', style: 'font-size:11.5px;color:#777;margin:8px 0 0;line-height:1.45' },
+        'Im Bild ziehen zum Verschieben, an den Ecken ziehen für die Größe. Text- und Bildebenen liegen immer über den Einstellungsebenen und kommen beim Export mit.'));
+  }
+  function syncLayerEdit(onlyValues) {
+    if (!layerUI.edit) return;
+    const l = selLayer();
+    layerUI.edit.classList.toggle('hidden', !l);
+    if (!l) return;
+    layerUI.textBox.classList.toggle('hidden', l.type !== 'text');
+    layerUI.imageBox.classList.toggle('hidden', l.type !== 'image');
+    if (!onlyValues) {
+      if (l.type === 'text') {
+        if (document.activeElement !== layerUI.text) layerUI.text.value = l.text || '';
+        layerUI.font.value = P.fontById(l.font).id; layerUI.bold.checked = !!l.bold;
+        layerUI.bold.disabled = !P.fontById(l.font).bold;
+        layerUI.color.value = /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '#ffffff';
+      } else {
+        const e = layerImg(l.path);
+        layerUI.file.textContent = (e && e.missing ? '⚠ Nicht gefunden: ' : '') + (l.path || '');
+      }
+      layerUI.blend.value = l.blend || 'normal';
+    }
+    for (const k of ['l.size', 'l.scale', 'l.opacity']) if (sliders[k]) sliders[k].set(sliders[k].get());
+  }
+  function layerMenu(l) {
+    return [
+      { title: (l.type === 'text' ? 'Textebene' : 'Bildebene') + ' „' + (l.name || '') + '“' },
+      { label: l.hidden ? 'Einblenden' : 'Ausblenden', onclick: () => { l.hidden = !l.hidden; commit(l.hidden ? 'Ebene ausgeblendet' : 'Ebene eingeblendet'); renderMaskPanel(); drawView(); } },
+      { label: 'Umbenennen…', onclick: () => renameItem(l, 'layer') },
+      { label: 'Duplizieren', onclick: () => { const c = JSON.parse(JSON.stringify(l)); c.id = newId(); c.name = (l.name || '') + ' (Kopie)'; c.y = Math.min(0.97, c.y + 0.04); S.s.layers = [...S.s.layers, c]; S.selLayer = c.id; commit('Ebene dupliziert'); renderMaskPanel(); drawView(); } },
+      { label: 'Löschen', danger: true, onclick: () => deleteLayer(l.id) }
+    ];
+  }
+  function setErase(on) { S.brush.erase = on; maskUI.paint.classList.toggle('on', !on); maskUI.erase.classList.toggle('on', on); }
+  function selectMask(id) { S.selLayer = null; S.selMask = id; renderMaskPanel(); updateOverlay(); drawView(); }
   function newId() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function nextName(base) {
     const n = (S.s.masks || []).filter((m) => m.name.startsWith(base)).length + 1;
@@ -1742,7 +2073,7 @@ const Dev = (() => {
     else if (type === 'linear') m = { id: newId(), type, name: nextName('Verlauf'), x0: 0.5, y0: 0.05, x1: 0.5, y1: 0.55, adj: P.maskAdjDefaults(), fresh: true };
     else m = { id: newId(), type: 'radial', name: nextName('Radial'), cx: 0.5, cy: 0.5, rx: 0.18, ry: 0.18 * S.img.w / S.img.h, feather: 0.5, invert: false, adj: P.maskAdjDefaults(), fresh: true };
     S.s.masks = [...S.s.masks, m];
-    S.selMask = m.id; S.showOverlay = true;
+    S.selLayer = null; S.selMask = m.id; S.showOverlay = true;
     commit('Neue Maske: ' + m.name);
     renderMaskPanel(); updateOverlay(); drawView();
   }
@@ -1759,11 +2090,11 @@ const Dev = (() => {
     if (on && S.zoom) exitZoom();
     if (!on && S.boxPick) endBoxPick();
     S.maskMode = on;
-    const pm = $('#pn-masks'); if (pm) pm.classList.toggle('open', on);
+    const pm = $('#pn-masks'); if (pm && on) pm.classList.add('open');
     $('#btnMask').classList.toggle('on', on);
     $('#stage').classList.toggle('zoomable', !on && !S.cropMode);
     $('#stage').classList.toggle('masking', on);
-    if (on && !S.selMask && S.s && S.s.masks.length) S.selMask = S.s.masks[S.s.masks.length - 1].id;
+    if (on && !S.selMask && !S.selLayer && S.s && S.s.masks.length) S.selMask = S.s.masks[S.s.masks.length - 1].id;
     renderMaskPanel(); updateOverlay(); drawView();
   }
   // Rote Einblendung der gewählten Maske
@@ -1824,11 +2155,11 @@ const Dev = (() => {
     const old = bp.maskId && S.s.masks.find((m) => m.id === bp.maskId);
     if (old) {
       old.bitmap = bm; old.box = box || null;
-      S.selMask = old.id; commit(old.name + ' neu erkannt');
+      S.selLayer = null; S.selMask = old.id; commit(old.name + ' neu erkannt');
     } else {
       const m = { id: newId(), type: 'bitmap', kind: bp.kind, name: nextName(bp.kind === 'sky' ? 'Himmel' : 'Motiv'), bitmap: bm, box: box || null, invert: false, adj: P.maskAdjDefaults() };
       S.s.masks = [...S.s.masks, m];
-      S.selMask = m.id; S.showOverlay = true;
+      S.selLayer = null; S.selMask = m.id; S.showOverlay = true;
       commit('Neue Maske: ' + m.name);
     }
     renderMaskPanel(); updateOverlay(); drawView(); scheduleRender();
@@ -2094,6 +2425,7 @@ const Dev = (() => {
     const lensBefore = JSON.stringify(S.s.lens);
     S.hIdx = i; S.s = clone(S.hist[i].s);
     if (S.selMask && !S.s.masks.some((m) => m.id === S.selMask)) S.selMask = null;
+    if (S.selLayer && !S.s.layers.some((l) => l.id === S.selLayer)) S.selLayer = null;
     if (S.selSpot >= S.s.spots.length) S.selSpot = -1;
     S.selSpot = -1;
     syncPanels(); renderHistory(); renderMaskPanel(); syncLensPanel(); renderSpotPanel(); updateOverlay(); renderSpotPanel(); refreshSpots();
@@ -2255,6 +2587,7 @@ const Dev = (() => {
     if (k.toLowerCase() === 'b' && S.img) { addMask('brush'); return; }
     if ((k === '[' || k === ']') && S.maskMode) { S.brush.size = Math.max(0.005, Math.min(0.3, S.brush.size * (k === ']' ? 1.2 : 1 / 1.2))); syncPanels(); drawView(); return; }
     if ((k === 'Delete' || k === 'Backspace') && S.maskMode && S.selMask) { deleteMask(S.selMask); return; }
+    if ((k === 'Delete' || k === 'Backspace') && S.selLayer) { deleteLayer(S.selLayer); return; }
     if (k.toLowerCase() === 'z') { toggleZoom(); return; }
     if (!onRange && (k === 'ArrowRight' || k === 'ArrowLeft')) { e.preventDefault(); step(k === 'ArrowRight' ? 1 : -1); }
   }
@@ -2279,7 +2612,7 @@ const Dev = (() => {
     $('#btnRedo').onclick = () => gotoHistory(S.hIdx + 1);
     $('#btnCopy').onclick = () => S.img && copySettings(S.s, S.img.isRaw);
     $('#btnPaste').onclick = pasteCurrent;
-    $('#btnReset').onclick = () => { if (!S.img) return; replaceSettings(P.defaults(S.img.isRaw), 'Alles zurückgesetzt'); S.selMask = null; renderMaskPanel(); updateOverlay(); };
+    $('#btnReset').onclick = () => { if (!S.img) return; replaceSettings(P.defaults(S.img.isRaw), 'Alles zurückgesetzt'); S.selMask = null; S.selLayer = null; renderMaskPanel(); updateOverlay(); };
     $('#btnSavePreset').onclick = savePresetDialog;
     bindMenus();
     window.addEventListener('beforeunload', () => { save(); });
