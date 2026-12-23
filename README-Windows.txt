@@ -20,7 +20,7 @@ Die Originalfotos werden dabei nie verändert.
 
 2. INSTALLIEREN
 ---------------
-1. Die Datei „Lucerna Setup 2.0.0.exe“ auf den PC kopieren
+1. Die Datei „Lucerna Setup 2.1.0.exe“ auf den PC kopieren
    (z. B. in den Ordner „Downloads“) und doppelklicken.
 
 2. Windows zeigt eventuell die Meldung

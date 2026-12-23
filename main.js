@@ -325,7 +325,7 @@ app.whenReady().then(() => {
   });
 
   const ALLOWED = ['layerImage', 'lensDbInfo', 'lensDbReset', 'status', 'lensSearch', 'getSettings', 'saveSettings', 'getPresets', 'savePresets', 'listFolder', 'listDrives',
-    'readSidecar', 'writeSidecar', 'saveEditedThumb', 'clearCache', 'loadPreview', 'loadRegion', 'getMetaBatch',
+    'readSidecar', 'writeSidecar', 'saveEditedThumb', 'clearCache', 'loadPreview', 'loadRegion', 'getMetaBatch', 'negAnalyze', 'negPickBase',
     'aiStatus', 'aiSubject', 'aiSky', 'moveFiles', 'restoreFiles', 'findCards', 'scanImport'];
   ipcMain.handle('lucerna', async (e, name, ...args) => {
     if (ALLOWED.includes(name)) {

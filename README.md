@@ -24,6 +24,7 @@ Lucerna ist ein schlankes, kostenloses Fotoprogramm für Windows, Mac und Linux 
 - Belichtung, Kontrast, Lichter/Tiefen, Weißabgleich mit Pipette, Gradationskurve, Farbmischer (HSL), Dunst, Klarheit
 - Rauschreduzierung mit automatischer Einstellung nach ISO-Wert
 - Objektivkorrektur (Verzeichnung, Vignettierung, Farbsäume) aus den Kameradaten oder automatisch per Objektivprofil aus der Lensfun-Datenbank – rund 1.500 Objektive aller großen Hersteller, auch von Hand wählbar
+- **Negative umwandeln**: eingescannte Farb- und Schwarzweiß-Negative in Positive umwandeln, Filmmaske automatisch oder per Filmrand-Pipette
 - **Perspektive**: stürzende Linien aufrichten, manuell per Regler oder geführt mit Hilfslinien
 - Auto-Korrektur per Knopfdruck
 - **Ebenen**: Einstellungsebenen mit Maske (Pinsel – auch oval und drehbar –, Verlauf, Radial, KI) und Deckkraft, dazu Text- und Bildebenen für Wasserzeichen und Logos mit Füllmethoden

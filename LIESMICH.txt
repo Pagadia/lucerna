@@ -1,4 +1,4 @@
-﻿Lucerna 1.8 – schlanke Fotoentwicklung für RAW und JPEG
+﻿Lucerna 2.1 – schlanke Fotoentwicklung für RAW und JPEG
 =======================================================
 
 Lucerna ist ein eigenes Programm zum Sichten und Entwickeln von Fotos, vor allem
@@ -20,7 +20,7 @@ WINDOWS-PROGRAMM BAUEN
      - lädt LibRaw (den RAW-Entwickler) von libraw.org,
      - installiert die Pakete,
      - baut das Setup.
-   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 2.0.0.exe".
+   Am Ende öffnet sich der Ordner "dist" mit "Lucerna Setup 2.1.0.exe".
    Ein Update über eine ältere Version installieren reicht – Bearbeitungen
    und Einstellungen bleiben erhalten.
 4. Setup starten. Meldet Windows "Der Computer wurde durch Windows geschützt",
@@ -46,6 +46,23 @@ Export: JPEG, TIFF 16 Bit, PNG (8/16 Bit), WebP – mit sRGB-Profil und EXIF-Dat
 
 Wenn du RAW+JPEG fotografierst, blendet Lucerna das JPEG neben der RAW-Datei
 standardmäßig aus (Filter links).
+
+
+NEU IN 2.1
+----------
+- Negative umwandeln: Eingescannte Film-Negative (Farbe und Schwarzweiß)
+  werden im Entwickeln-Modul per Häkchen „Negativ in Positiv umwandeln“ zum
+  Positiv. Die orangefarbene Filmmaske wird automatisch herausgerechnet.
+  · „Filmrand wählen“: auf einen unbelichteten Filmrand klicken – damit wird
+    die Filmmaske am genauesten gemessen.
+  · „Neu berechnen“ nach dem Zuschneiden (z. B. wenn der Scanner-Halter mit
+    im Bild ist), Regler „Filmkontrast“.
+  · Umwandlung gilt für Vorschau, 1:1-Ansicht, Vergleich und Export und lässt
+    sich per Kopieren/Einfügen („Negativ umwandeln“) auf eine ganze Filmrolle
+    übertragen.
+  · Tipp: Im Scanprogramm (z. B. Epson Scan 2) als Filmtyp „Positivfilm“
+    wählen, 48 Bit, TIFF, ohne automatische Korrekturen.
+- Anleitung um den Abschnitt „Negative umwandeln“ ergänzt.
 
 
 NEU IN 2.0
@@ -366,7 +383,7 @@ MAC
 3. Rechtsklick auf "Mac-Programm-bauen.command" > Öffnen
    (oder im Terminal im Ordner:  bash Mac-Programm-bauen.command).
    Das Skript lädt LibRaw, installiert die Pakete und baut für deinen Mac
-   (Apple Silicon oder Intel) eine Datei "Lucerna-2.0.0-….dmg" im Ordner "dist".
+   (Apple Silicon oder Intel) eine Datei "Lucerna-2.1.0-….dmg" im Ordner "dist".
 4. DMG öffnen, Lucerna in "Programme" ziehen.
 5. Erster Start: Rechtsklick auf Lucerna > Öffnen > Öffnen.
    Klappt das nicht (z. B. auf verwalteten Firmen-Macs), im Terminal:
