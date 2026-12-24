@@ -337,9 +337,11 @@ async function loadPreviewBase(file) {
 }
 const lensOnlyKey = (f) => (f ? (f.dist ? 'd' : '') + (f.vig ? 'v' : '') + (f.ca ? 'c' : '') + ((f.dist || f.vig || f.ca) ? ':' + (f.profile || 'auto') : '') : '');
 const perspKey = (f) => { const p = f && f.persp; return P.perspActive(p) ? '|p' + [p.v, p.h, p.aspect, p.scale, p.rot, p.flip ? 1 : 0].join(',') : ''; };
-const lensFlagsKey = (f) => lensOnlyKey(f) + perspKey(f);
-// Muss das Bild umgerechnet werden (Objektivkorrektur und/oder Perspektive)?
-const needsCorr = (img, f) => !!((lensOnlyKey(f) && lensFor(img, f)) || perspKey(f));
+const negKey = (f) => P.negKey(f && f.neg);
+const lensFlagsKey = (f) => lensOnlyKey(f) + perspKey(f) + negKey(f);
+// Muss das Bild umgerechnet werden (Objektivkorrektur, Perspektive und/oder Negativ)?
+const needsCorr = (img, f) => !!((lensOnlyKey(f) && lensFor(img, f)) || perspKey(f) || negKey(f));
+const withoutNeg = (f) => Object.assign({}, f || {}, { neg: null });
 // Welche Korrekturdaten gelten? Kameradaten (Sony-RAW), Objektivprofil (Lensfun) oder keine.
 //  profile 'auto': RAW → Kameradaten, sonst automatisch erkanntes Profil; JPEG & Co. → keine
 //                  (Kamera-JPEGs sind meist schon in der Kamera korrigiert)
@@ -391,6 +393,23 @@ async function loadPreview(file, lensFlags) {
   }
   out.data = correctedCache.get(key);
   return out;
+}
+
+// ------------------------------------------------------------ Negative
+// Werte werden an der (objektivkorrigierten, noch nicht umgewandelten) Vorschau gemessen,
+// damit Vorschau und Export dieselben Zahlen verwenden.
+async function negAnalyze(file, lensFlags, rect, type) {
+  const img = await loadPreview(file, withoutNeg(lensFlags));
+  const r = P.negAnalyze(img.data, img.w, img.h, rect, type);
+  if (!r) throw new Error('Bild enthält keine auswertbaren Pixel.');
+  return Object.assign(r, { from: 'auto' });
+}
+async function negPickBase(file, lensFlags, u, v, rect, type) {
+  const img = await loadPreview(file, withoutNeg(lensFlags));
+  const base = P.negSampleBase(img.data, img.w, img.h, u, v);
+  if (!base) throw new Error('Stelle liegt außerhalb des Bildes.');
+  const r = P.negAnalyze(img.data, img.w, img.h, rect, type, base);
+  return Object.assign(r, { from: 'pipette' });
 }
 
 // Volle Auflösung (für 1:1-Ansicht und Export) – ein Bild wird gehalten
@@ -917,6 +936,6 @@ module.exports = {
   init, status, getSettings, saveSettings, getPresets, savePresets,
   listFolder, listDrives, readSidecar, writeSidecar,
   getThumbFile, saveEditedThumb, clearCache,
-  loadPreview, loadRegion, exportImages, kindOf, getMetaBatch,
+  loadPreview, loadRegion, exportImages, kindOf, getMetaBatch, negAnalyze, negPickBase,
   _loadLinear: loadLinear, _processFull: processFull
 };

@@ -47,7 +47,8 @@
     geometrie: ['geom'],
     masken: ['masks'],
     ebenen: ['layers'],
-    reparatur: ['spots']
+    reparatur: ['spots'],
+    negativ: [] // steckt in lens.neg, wird beim Kopieren gesondert behandelt
   };
 
   function normalize(s, isRaw) {
@@ -58,6 +59,7 @@
     o.lens = Object.assign({}, d.lens, (s && s.lens) || {});
     o.lens.persp = Object.assign({}, PERSP0, (s && s.lens && s.lens.persp) || {});
     o.lens.persp.guides = (o.lens.persp.guides || []).slice(0, 8);
+    o.lens.neg = Object.assign({}, NEG0, (s && s.lens && s.lens.neg) || {});
     o.masks = Array.isArray(s && s.masks) ? s.masks : [];
     o.layers = Array.isArray(s && s.layers) ? s.layers.filter((l) => l && (l.type === 'text' || l.type === 'image')) : [];
     o.spots = Array.isArray(s && s.spots) ? s.spots : [];
@@ -82,6 +84,7 @@
     if (!['rgb', 'r', 'g', 'b'].every((c) => curveIsIdentity(n.curve[c]))) return false;
     if ([...n.hsl.hue, ...n.hsl.sat, ...n.hsl.lum].some((v) => v)) return false;
     if (perspActive(n.lens.persp)) return false;
+    if (negActive(n.lens.neg)) return false;
     return g.rot === 0 && !g.flip && g.angle === 0 && c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
   }
 
@@ -1306,6 +1309,10 @@
   }
 
   function correctLens(src, w, h, lc, flags, y0, y1) {
+    const out = correctLensGeo(src, w, h, lc, flags, y0, y1);
+    return flags && negActive(flags.neg) ? applyNegative(out, flags.neg) : out;
+  }
+  function correctLensGeo(src, w, h, lc, flags, y0, y1) {
     y0 = y0 || 0; y1 = y1 == null ? h : y1;
     const T = lensTables(lc, flags);
     const Hp = flags && perspMatrix(w, h, flags.persp), Hi = Hp ? m3inv(Hp) : null;
@@ -1537,6 +1544,116 @@
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
+  // ---------------------------------------------------------------- Negative (Film) → Positiv
+  // Läuft vor allem anderen auf den linearen Quelldaten (wie die Objektivkorrektur):
+  //   Transmission t = Wert / Filmmaske, Dichte d = -log10(t), je Kanal auf die
+  //   dichteste Stelle normiert (n = d / D) und als Positiv 10^((n-1)·Umfang) ausgegeben.
+  //   Die Filmmaske (orange bei Farbnegativen) wird so herausgerechnet.
+  const NEG0 = { on: false, type: 'farbe', base: null, white: null, range: 2.5, contrast: 0, from: 'auto' };
+  function negActive(n) { return !!(n && n.on && Array.isArray(n.base) && Array.isArray(n.white)); }
+  function negKey(n) {
+    if (!negActive(n)) return '';
+    return '|n' + [n.type, n.base.join(':'), n.white.join(':'), n.range, n.contrast || 0].join(',');
+  }
+  let _negLut = { key: null, luts: null };
+  function negLUTs(n) {
+    const key = negKey(n);
+    if (_negLut.key === key) return _negLut.luts;
+    const R = Math.max(0.5, Math.min(6, (+n.range || 2.5) * Math.pow(2, (+n.contrast || 0) / 100)));
+    const lo = Math.pow(10, -R), sc = 1 / (1 - lo);
+    const chans = n.type === 'sw' ? 1 : 3, luts = [];
+    for (let c = 0; c < chans; c++) {
+      const B = Math.max(1, +n.base[c] || 1);
+      const D = Math.max(0.05, -Math.log10(Math.max(1e-4, Math.min(0.95, +n.white[c] || 0.1))));
+      const L = new Uint16Array(65536);
+      for (let v = 0; v < 65536; v++) {
+        let t = Math.max(0.5, v) / B; if (t > 1) t = 1;
+        const nn = -Math.log10(t) / D;
+        let o = (Math.pow(10, (nn - 1) * R) - lo) * sc;
+        o = o < 0 ? 0 : o > 1 ? 1 : o;
+        L[v] = Math.round(o * 65535);
+      }
+      luts.push(L);
+    }
+    _negLut = { key, luts };
+    return luts;
+  }
+  // wandelt ein lineares 16-Bit-RGB-Bild (oder einen Streifen davon) an Ort und Stelle um
+  function applyNegative(buf, n) {
+    if (!negActive(n)) return buf;
+    const L = negLUTs(n), len = buf.length;
+    if (L.length === 1) {
+      const T = L[0];
+      for (let i = 0; i < len; i += 3) {
+        const y = T[Math.round(0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2])];
+        buf[i] = buf[i + 1] = buf[i + 2] = y;
+      }
+    } else {
+      const [Tr, Tg, Tb] = L;
+      for (let i = 0; i < len; i += 3) { buf[i] = Tr[buf[i]]; buf[i + 1] = Tg[buf[i + 1]]; buf[i + 2] = Tb[buf[i + 2]]; }
+    }
+    return buf;
+  }
+  // Mittelwert eines kleinen Bereichs (für die Filmrand-Pipette), u/v in 0..1
+  function negSampleBase(d, w, h, u, v) {
+    const cx = Math.round(u * (w - 1)), cy = Math.round(v * (h - 1)), r = Math.max(2, Math.round(Math.max(w, h) / 400));
+    let s0 = 0, s1 = 0, s2 = 0, k = 0;
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = (y * w + x) * 3; s0 += d[i]; s1 += d[i + 1]; s2 += d[i + 2]; k++;
+    }
+    return k ? [Math.round(s0 / k), Math.round(s1 / k), Math.round(s2 / k)] : null;
+  }
+  // Ermittelt Filmmaske, dichteste Stelle und Umfang aus dem Bild (innerhalb von rect, 0..1)
+  function negAnalyze(d, w, h, rect, type, baseFix) {
+    const bw = type === 'sw';
+    rect = rect || { x: 0, y: 0, w: 1, h: 1 };
+    const mx = rect.w * 0.03, my = rect.h * 0.03;
+    const x0 = Math.max(0, Math.floor((rect.x + mx) * w)), x1 = Math.min(w, Math.ceil((rect.x + rect.w - mx) * w));
+    const y0 = Math.max(0, Math.floor((rect.y + my) * h)), y1 = Math.min(h, Math.ceil((rect.y + rect.h - my) * h));
+    const step = Math.max(1, Math.floor(Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / 250000)));
+    const nch = bw ? 1 : 3, H = [];
+    for (let c = 0; c < nch; c++) H.push(new Uint32Array(65536));
+    let N = 0;
+    const val = (i, c) => (bw ? Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) : d[i + c]);
+    for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+      const i = (y * w + x) * 3;
+      for (let c = 0; c < nch; c++) H[c][val(i, c)]++;
+      N++;
+    }
+    if (!N) return null;
+    const pct = (hist, q, from) => {
+      let tot = 0; for (let v = from; v < 65536; v++) tot += hist[v];
+      const t = q * tot; let acc = 0;
+      for (let v = from; v < 65536; v++) { acc += hist[v]; if (acc >= t) return v; }
+      return 65535;
+    };
+    let base;
+    if (baseFix) base = bw ? [Math.round(0.2126 * baseFix[0] + 0.7152 * baseFix[1] + 0.0722 * baseFix[2])] : baseFix.slice(0, 3);
+    else base = H.map((hist) => pct(hist, 0.998, 0));
+    base = base.map((b) => Math.max(64, Math.round(b)));
+    // dichteste Stelle (wird Weiß); Schwarzes außerhalb des Films (Halter) ignorieren
+    const white = H.map((hist, c) => {
+      const wv = pct(hist, 0.002, Math.floor(base[c] * 0.004));
+      let t = wv / base[c];
+      if (!(t > 0.0005) || t > 0.85) t = 0.1;
+      return Math.round(t * 1e5) / 1e5;
+    });
+    // Umfang so wählen, dass der Median etwa mittelgrau (18 %) wird
+    const ref = bw ? 0 : 1, Dref = -Math.log10(white[ref]), HN = new Uint32Array(1201);
+    for (let v = 0; v < 65536; v++) {
+      const k = H[ref][v]; if (!k) continue;
+      const t = Math.min(1, Math.max(0.5, v) / base[ref]);
+      const nn = Math.min(1.2, -Math.log10(t) / Dref);
+      HN[Math.round(nn * 1000)] += k;
+    }
+    let acc = 0, med = 0.5;
+    for (let i = 0; i <= 1200; i++) { acc += HN[i]; if (acc >= N / 2) { med = i / 1000; break; } }
+    const range = Math.round(Math.max(1.2, Math.min(4, 0.745 / Math.max(0.05, 1 - med))) * 1000) / 1000;
+    const exp3 = (a) => (bw ? [a[0], a[0], a[0]] : a);
+    return { type: bw ? 'sw' : 'farbe', base: exp3(base), white: exp3(white), range };
+  }
+
   // 8-Bit sRGB → 16-Bit linear
   let _lin8 = null;
   function srgb8ToLinear16(rgb8, channels) {
@@ -1567,6 +1684,7 @@
     MASK_ADJ, maskAdjDefaults, prepareMasks, maskWeights, encodeMaskGrid, decodeMaskGrid, sourceToFrameFn,
     detectSky, refineMask, displaySmall,
     curveFn, HSL_CENTERS, applySpots, findSpotSource, estimateSpot,
-    cropLinear, expandBox, placeMaskInBox
+    cropLinear, expandBox, placeMaskInBox,
+    NEG0, negActive, negKey, negLUTs, applyNegative, negAnalyze, negSampleBase
   };
 });

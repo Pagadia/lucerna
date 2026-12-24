@@ -67,7 +67,7 @@ const Dev = (() => {
     const tok = ++S.token;
     if (S.zoom) exitZoom(true);
     S.path = path; S.img = null; S.beforeValid = false; S.before = false;
-    resetView(); if (S.wbPick) setWbPick(false); if (S.boxPick) endBoxPick();
+    resetView(); if (S.wbPick) setWbPick(false); if (S.negPick) setNegPick(false); if (S.boxPick) endBoxPick();
     renderFilmstrip(); updateTitle();
     clearCanvas();
     showQuick(path, tok);
@@ -100,7 +100,7 @@ const Dev = (() => {
     S.hist = [{ label: S.edited0 ? 'Gespeicherter Stand' : 'Original', s: clone(S.s) }]; S.hIdx = 0;
     installImage(img, 'i' + tok);
     S.selSpot = -1;
-    syncPanels(); renderHistory(); renderMaskPanel(); syncLensPanel(); renderSpotPanel();
+    syncPanels(); renderHistory(); renderMaskPanel(); syncLensPanel(); syncNegPanel(); renderSpotPanel();
     hideMsg();
     if (img.warning) showMsg(esc(img.warning), 'warn');
     await renderNow();
@@ -138,10 +138,10 @@ const Dev = (() => {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
   }
-  async function reloadForLens() {
+  async function reloadForLens(msg) {
     if (!S.img || !S.path) return;
     const path = S.path, tok = S.token;
-    showMsg('Wende Objektivkorrektur an…', 'warn');
+    showMsg(typeof msg === 'string' ? msg : 'Wende Objektivkorrektur an…', 'warn');
     try {
       const persp = clone(S.s.lens.persp || null);
       const img = await api.loadPreview(path, S.s.lens);
@@ -151,7 +151,7 @@ const Dev = (() => {
       S.imgPersp = persp; S.perspBase = null; S.perspLive = null;
       installImage(img, 'i' + tok + '-' + Date.now());
       if (S.zoom) exitZoom(true);
-      syncLensPanel();
+      syncLensPanel(); syncNegPanel();
       hideMsg(); if (img.warning) showMsg(esc(img.warning), 'warn');
       updateOverlay(); renderNow();
     } catch (e) { showMsg('Fehler: ' + esc(e.message)); }
@@ -476,6 +476,7 @@ const Dev = (() => {
     { id: 'crop', title: 'Zuschneiden & Ausrichten', custom: true },
     { id: 'persp', title: 'Perspektive', custom: true },
     { id: 'lens', title: 'Objektivkorrektur', custom: true },
+    { id: 'neg', title: 'Negativ umwandeln', custom: true },
     { id: 'detail', title: 'Details', items: [
       { grp: 'Schärfen' },
       { k: 'sharpen', label: 'Betrag', min: 0, max: 150 },
@@ -505,6 +506,7 @@ const Dev = (() => {
       if (pnl.id === 'crop') buildCropPanel(body);
       else if (pnl.id === 'masks') buildMaskPanel(body);
       else if (pnl.id === 'lens') buildLensPanel(body);
+      else if (pnl.id === 'neg') buildNegPanel(body);
       else if (pnl.id === 'persp') buildPerspPanel(body);
       else if (pnl.id === 'curve') buildCurvePanel(body);
       else if (pnl.id === 'hsl') buildHslPanel(body);
@@ -567,7 +569,7 @@ const Dev = (() => {
   function syncPanels() {
     if (!S.s) return;
     for (const sl of Object.values(sliders)) { const v = sl.get(); sl.set(v == null ? 0 : v); }
-    syncCropPanel(); syncPerspPanel(); drawCurve();
+    syncCropPanel(); syncPerspPanel(); syncNegPanel(); drawCurve();
   }
   function resetPanel(pnl) {
     if (!S.img) return;
@@ -837,6 +839,7 @@ const Dev = (() => {
       if (e.button !== 0) return;
       if (S.boxPick) { boxPickMouse(e, 'down'); S.boxDown = true; return; }
       if (S.wbPick) { pickWB(e); return; }
+      if (S.negPick) { pickNegBase(e); return; }
       if (S.spotMode) { spotMouse(e, 'down'); S.spotDown = true; return; }
       if (S.cropMode) { cropMouse(e, 'down'); return; }
       if (S.perspMode) { perspMouse(e, 'down'); return; }
@@ -1343,7 +1346,7 @@ const Dev = (() => {
         { label: 'Bewertung', submenu: Menu.ratingSub([p], f.rating || 0) },
         { label: 'Markierung', submenu: Menu.flagSub([p], f.flag || 0) },
         { sep: true },
-        { label: 'Aktuelle Einstellungen hierher kopieren', disabled: p === S.path || !S.s, onclick: () => { L.clipboard = { settings: clone(S.s), groups: ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'effekte', 'objektiv'] }; pasteTo([p]); } },
+        { label: 'Aktuelle Einstellungen hierher kopieren', disabled: p === S.path || !S.s, onclick: () => { L.clipboard = { settings: clone(S.s), groups: ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'effekte', 'objektiv'].concat(P.negActive(S.s.lens.neg) ? ['negativ'] : []) }; pasteTo([p]); } },
         { label: 'Einstellungen einfügen', disabled: !L.clipboard, onclick: () => pasteTo([p]) },
         { sep: true },
         { label: 'Exportieren…', onclick: () => openExport([p]) },
@@ -1459,6 +1462,94 @@ const Dev = (() => {
       lensUI[k].disabled = !L0[k];
       lensUI[k].parentNode.style.opacity = L0[k] ? 1 : 0.45;
     }
+  }
+
+  // ---------------------------------------------------------- Negativ umwandeln
+  const negUI = {};
+  const negOf = () => Object.assign({}, P.NEG0, (S.s && S.s.lens && S.s.lens.neg) || {});
+  const negRect = () => P.cropInSource(S.img.w, S.img.h, S.s.geom);
+  function setNeg(o, label) {
+    S.s.lens = Object.assign({}, S.s.lens, { neg: Object.assign(negOf(), o) });
+    commit(label);
+    reloadForLens('Wandle Negativ um…');
+  }
+  async function negMeasure(type, label) {
+    if (!S.img) return;
+    try {
+      const r = await api.negAnalyze(S.path, S.s.lens, negRect(), type);
+      setNeg(Object.assign(r, { on: true }), label);
+    } catch (e) { toast('Negativ: ' + e.message, 4000); syncNegPanel(); }
+  }
+  function buildNegPanel(body) {
+    negUI.on = el('input', { type: 'checkbox' });
+    negUI.on.onchange = () => {
+      if (!S.img) { negUI.on.checked = false; return; }
+      const n = negOf();
+      if (!negUI.on.checked) { setNeg({ on: false }, 'Negativ umwandeln aus'); return; }
+      if (n.base && n.white) setNeg({ on: true }, 'Negativ umwandeln an');
+      else negMeasure(n.type, 'Negativ umwandeln an');
+    };
+    negUI.seg = el('div', { class: 'seg' });
+    negUI.type = {};
+    for (const [v, t] of [['farbe', 'Farbnegativ'], ['sw', 'Schwarzweiß']]) {
+      const b = el('button', { onclick: () => {
+        if (!S.img) return;
+        const n = negOf(); if (n.type === v && n.on) return;
+        negMeasure(v, v === 'sw' ? 'Negativ: Schwarzweiß' : 'Negativ: Farbe');
+      } }, t);
+      negUI.type[v] = b; negUI.seg.append(b);
+    }
+    negUI.pick = el('button', { class: 'mini-tool', title: 'Auf einen unbelichteten Filmrand klicken (Streifen zwischen den Bildern oder am Rand) – das ist die genaueste Methode', onclick: () => setNegPick(!S.negPick) }, '⌖ Filmrand wählen');
+    negUI.auto = el('button', { class: 'mini-tool', title: 'Filmmaske und Helligkeit neu aus dem Bild ermitteln (berücksichtigt den aktuellen Zuschnitt)', onclick: () => negMeasure(negOf().type, 'Negativ neu berechnet') }, '✦ Neu berechnen');
+    negUI.info = el('p', { class: 'note', style: 'margin:8px 0 0' });
+    const hook = (range, row) => {
+      const done = () => { if (!S.img || !negOf().on) return; commit('Filmkontrast ' + fmtVal({ min: -100 }, negOf().contrast || 0)); reloadForLens('Wandle Negativ um…'); };
+      range.addEventListener('change', done);
+      row.querySelector('input.num').addEventListener('change', done);
+      range.addEventListener('dblclick', done);
+      row.querySelector('label').addEventListener('dblclick', done);
+    };
+    const contrast = buildItem({ key: 'neg.contrast', k: 'contrast', label: 'Filmkontrast', min: -100, max: 100, local: true, after: hook,
+      def: () => 0, get: () => negOf().contrast || 0,
+      put: (v) => { if (!S.img) return; S.s.lens = Object.assign({}, S.s.lens, { neg: Object.assign(negOf(), { contrast: v }) }); } });
+    negUI.box = el('div', null,
+      el('div', { class: 'grp' }, 'Filmart'), negUI.seg,
+      el('div', { class: 'grp' }, 'Filmmaske'),
+      el('div', { class: 'row-btns' }, negUI.pick, negUI.auto),
+      contrast, negUI.info);
+    body.append(
+      el('label', { class: 'check' }, negUI.on, 'Negativ in Positiv umwandeln'),
+      el('p', { class: 'note', style: 'margin:4px 0 6px' }, 'Für eingescannte Film-Negative. Danach mit Weißabgleich, Belichtung und Kontrast wie gewohnt feinjustieren.'),
+      negUI.box);
+  }
+  function syncNegPanel() {
+    if (!negUI.on) return;
+    const n = negOf(), on = !!(S.img && n.on);
+    negUI.on.checked = on; negUI.on.disabled = !S.img;
+    negUI.box.style.opacity = on ? 1 : 0.45;
+    negUI.box.style.pointerEvents = on ? '' : 'none';
+    for (const [v, b] of Object.entries(negUI.type)) b.classList.toggle('on', n.type === v);
+    negUI.info.textContent = !on ? '' : n.from === 'pipette'
+      ? 'Filmmaske vom gewählten Filmrand gemessen.'
+      : 'Filmmaske automatisch geschätzt. Genauer: „Filmrand wählen“ und auf einen unbelichteten Rand klicken. Nach dem Zuschneiden „Neu berechnen“.';
+  }
+  function setNegPick(on) {
+    if (on && (!S.img || !negOf().on)) return;
+    if (on) { if (S.cropMode) setCropMode(false); if (S.maskMode) setMaskMode(false); if (S.wbPick) setWbPick(false); }
+    S.negPick = on;
+    if (negUI.pick) negUI.pick.classList.toggle('on', on);
+    $('#stage').classList.toggle('picking', on || !!S.wbPick);
+    if (on) toast('Klicke auf einen unbelichteten Filmrand (zwischen den Bildern). Esc = abbrechen', 3500);
+  }
+  async function pickNegBase(e) {
+    const c = canvas(), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const [u, v] = screen2src((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr);
+    setNegPick(false);
+    if (u < 0 || v < 0 || u > 1 || v > 1) { toast('Bitte innerhalb des Bildes klicken.'); return; }
+    try {
+      const res = await api.negPickBase(S.path, S.s.lens, u, v, negRect(), negOf().type);
+      setNeg(Object.assign(res, { on: true }), 'Filmrand gewählt');
+    } catch (err) { toast('Negativ: ' + err.message, 4000); }
   }
 
   // ---------------------------------------------------------- Perspektive
@@ -2506,7 +2597,7 @@ const Dev = (() => {
     const boxes = {};
     const body = el('div', null, el('label', { class: 'field' }, 'Name der Vorgabe', name),
       el('p', { class: 'note' }, 'Diese Bereiche speichern:'),
-      el('div', { class: 'cols' }, Object.entries(GROUP_LABELS).filter(([k]) => k !== 'geometrie').map(([k, lab]) => {
+      el('div', { class: 'cols' }, Object.entries(GROUP_LABELS).filter(([k]) => k !== 'geometrie' && k !== 'negativ').map(([k, lab]) => {
         const cb = el('input', { type: 'checkbox' }); cb.checked = k !== 'details'; boxes[k] = cb;
         return el('label', { class: 'check' }, cb, lab);
       })));
@@ -2570,6 +2661,7 @@ const Dev = (() => {
     if (S.boxPick && k === 'Escape') { endBoxPick(); toast('Auswahl abgebrochen', 1500); return; }
     if (S.boxPick && k === 'Enter') { finishBoxPick(null); return; }
     if (k === 'Escape' && S.wbPick) { setWbPick(false); return; }
+    if (k === 'Escape' && S.negPick) { setNegPick(false); return; }
     if (k === 'Escape' && S.spotMode) { setSpotMode(false); return; }
     if ((k === 'Escape' || k === 'Enter') && S.perspMode) { setPerspMode(false); return; }
     if ((k === 'Delete' || k === 'Backspace') && S.perspMode) { removeGuide(); return; }
@@ -2646,6 +2738,6 @@ const Dev = (() => {
   }
   return {
     init, open, close, flush, renderFilmstrip, refreshFilm, updateTitle, renderPresets, setBefore, onKey, replaceSettings, command,
-    currentSettings: () => (S.s ? clone(S.s) : undefined), _S: S
+    currentSettings: () => (S.s ? clone(S.s) : undefined), _S: S, _screen2src: (x, y) => screen2src(x, y)
   };
 })();

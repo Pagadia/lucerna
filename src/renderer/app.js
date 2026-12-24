@@ -509,7 +509,7 @@ function modal(title, body, buttons, opts = {}) {
   return { close, root: m, foot };
 }
 
-const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', reparatur: 'Retusche', geometrie: 'Zuschnitt, Drehung & Perspektive', masken: 'Einstellungsebenen (Masken)', ebenen: 'Text- und Bildebenen' };
+const GROUP_LABELS = { weissabgleich: 'Weißabgleich', ton: 'Belichtung & Ton', praesenz: 'Präsenz (Klarheit, Farbe, S/W)', kurve: 'Gradationskurve', farbe: 'Farbmischer (HSL)', details: 'Schärfen', rauschen: 'Rauschreduzierung', effekte: 'Vignettierung', objektiv: 'Objektivkorrektur', negativ: 'Negativ umwandeln (Filmmaske)', reparatur: 'Retusche', geometrie: 'Zuschnitt, Drehung & Perspektive', masken: 'Einstellungsebenen (Masken)', ebenen: 'Text- und Bildebenen' };
 function chooseGroups(title, defaults, cb) {
   const boxes = {};
   const body = el('div', null, el('p', { class: 'note' }, 'Welche Einstellungen sollen übernommen werden?'),
@@ -523,18 +523,24 @@ function chooseGroups(title, defaults, cb) {
   ], { enter: (close) => { close(); cb(Object.keys(boxes).filter((k) => boxes[k].checked)); } });
 }
 function copySettings(settings, isRaw) {
-  chooseGroups('Einstellungen kopieren', ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'rauschen', 'effekte', 'objektiv'], (groups) => {
-    L.clipboard = { settings: JSON.parse(JSON.stringify(P.normalize(settings, isRaw))), groups };
+  const norm = P.normalize(settings, isRaw);
+  const defs = ['weissabgleich', 'ton', 'praesenz', 'kurve', 'farbe', 'details', 'rauschen', 'effekte', 'objektiv'];
+  if (P.negActive(norm.lens.neg)) defs.push('negativ');
+  chooseGroups('Einstellungen kopieren', defs, (groups) => {
+    L.clipboard = { settings: JSON.parse(JSON.stringify(norm)), groups };
     toast('Einstellungen kopiert (' + groups.length + ' Bereiche)');
   });
 }
 function mergeGroups(target, src, groups) {
   const out = JSON.parse(JSON.stringify(target));
-  const keepPersp = out.lens && out.lens.persp;
+  const keepPersp = out.lens && out.lens.persp, keepNeg = out.lens && out.lens.neg;
   for (const g of groups) for (const k of P.GROUPS[g]) out[k] = JSON.parse(JSON.stringify(src[k]));
   // Perspektive gehört zur Geometrie, nicht zur Objektivkorrektur
   if (out.lens && groups.includes('objektiv') && !groups.includes('geometrie')) out.lens.persp = keepPersp ? JSON.parse(JSON.stringify(keepPersp)) : undefined;
   if (groups.includes('geometrie') && !groups.includes('objektiv') && src.lens) out.lens = Object.assign({}, out.lens || {}, { persp: JSON.parse(JSON.stringify(src.lens.persp || null)) });
+  // Negativ-Umwandlung steckt in lens.neg, ist aber ein eigener Bereich
+  if (out.lens && groups.includes('objektiv') && !groups.includes('negativ')) out.lens.neg = keepNeg ? JSON.parse(JSON.stringify(keepNeg)) : undefined;
+  if (groups.includes('negativ') && src.lens) out.lens = Object.assign({}, out.lens || {}, { neg: JSON.parse(JSON.stringify(src.lens.neg || null)) });
   return out;
 }
 function pasteTo(paths) {

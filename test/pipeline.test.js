@@ -98,3 +98,30 @@ test('Ebenen: Text-/Bildebenen in normalize und isDefault', () => {
   assert.equal(P.textPx({ size: 5 }, 2000), 100);
   assert.equal(P.imagePx({ scale: 25 }, 4000), 1000);
 });
+test('Negativ: Farbmaske wird herausgerechnet, Grau bleibt neutral', () => {
+  const w = 200, h = 60, d = new Uint16Array(w * h * 3), gam = [0.62, 0.58, 0.55], base = [0.85, 0.45, 0.25];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const E = 0.005 * Math.pow(180, x / (w - 1)), i = (y * w + x) * 3;
+    for (let c = 0; c < 3; c++) d[i + c] = Math.round(base[c] * Math.pow(10, -Math.max(0, gam[c] * (Math.log10(E) + 2.5))) * 65535);
+  }
+  const a = P.negAnalyze(d, w, h, null, 'farbe');
+  const out = P.applyNegative(new Uint16Array(d), Object.assign({ on: true }, a));
+  let prev = -1;
+  for (let x = 0; x < w; x += 20) {
+    const i = (30 * w + x) * 3, m = (out[i] + out[i + 1] + out[i + 2]) / 3;
+    assert.ok(Math.abs(out[i] - m) < 0.02 * m + 30 && Math.abs(out[i + 2] - m) < 0.02 * m + 30, 'Farbstich bei x=' + x);
+    assert.ok(out[i + 1] >= prev, 'nicht monoton'); prev = out[i + 1];
+  }
+  assert.equal(P.negKey({ on: false }), '');
+  assert.ok(P.negKey(Object.assign({ on: true }, a)).startsWith('|n'));
+});
+test('Negativ: normalize, isDefault und Objektivweg', () => {
+  const n = P.normalize({}, false);
+  assert.equal(n.lens.neg.on, false);
+  assert.equal(P.isDefault({}, false), true);
+  const neg = { on: true, type: 'sw', base: [40000, 40000, 40000], white: [0.05, 0.05, 0.05], range: 2 };
+  assert.equal(P.isDefault({ lens: { neg } }, false), false);
+  const src = new Uint16Array([40000, 40000, 40000, 2000, 2000, 2000]);
+  const out = P.correctLens(src, 2, 1, null, { neg });
+  assert.equal(out[0], 0); assert.ok(out[3] > 60000); assert.equal(src[0], 40000);
+});

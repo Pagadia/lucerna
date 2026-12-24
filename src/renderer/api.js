@@ -63,6 +63,8 @@
     aiSubject: (f, lens, box) => call('aiSubject', f, lens, box || null),
     aiSky: (f, lens, box) => call('aiSky', f, lens, box || null),
     lensSearch: (q, f) => call('lensSearch', q, f || null),
+    negAnalyze: (f, lens, rect, type) => call('negAnalyze', f, lens, rect, type),
+    negPickBase: (f, lens, u, v, rect, type) => call('negPickBase', f, lens, u, v, rect, type),
     moveFiles: (paths, sub) => call('moveFiles', paths, sub),
     restoreFiles: (list) => call('restoreFiles', list),
     findCards: () => call('findCards'),

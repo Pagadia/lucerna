@@ -23,11 +23,12 @@
   <a href="#entwickeln">Entwickeln – Grundlagen</a>
   <a href="#regler">Die Regler</a>
   <a href="#rauschen">Rauschen &amp; Schärfen</a>
-  <a href="#ebenen">Ebenen <span class="neu">neu</span></a>
+  <a href="#ebenen">Ebenen</a>
   <a href="#retusche">Retusche</a>
   <a href="#zuschneiden">Zuschneiden &amp; Ausrichten</a>
   <a href="#perspektive">Perspektive</a>
   <a href="#objektiv">Objektivkorrektur</a>
+  <a href="#negativ">Negative umwandeln <span class="neu">neu</span></a>
   <a href="#zusammenfuehren">Fokus-Stacking &amp; HDR</a>
   <div class="navgrp">Fertigstellen</div>
   <a href="#export">Exportieren &amp; Speichern als</a>
@@ -171,6 +172,7 @@
     <tr><td><b>Zuschneiden &amp; Ausrichten</b></td><td>Ausschnitt, Seitenverhältnis, Drehen, Spiegeln.</td></tr>
     <tr><td><b>Perspektive</b></td><td>Stürzende Linien aufrichten.</td></tr>
     <tr><td><b>Objektivkorrektur</b></td><td>Verzeichnung, Vignettierung und Farbsäume des Objektivs ausgleichen.</td></tr>
+    <tr><td><b>Negativ umwandeln</b></td><td>Eingescannte Film-Negative in Positive umwandeln – siehe <a href="#negativ">Negative umwandeln</a>.</td></tr>
     <tr><td><b>Details</b></td><td>Schärfen (Betrag, Radius).</td></tr>
     <tr><td><b>Effekte</b></td><td>Vignettierung (dunkle oder helle Bildecken als Gestaltungsmittel).</td></tr>
   </table>
@@ -289,6 +291,28 @@
     <li>Die Häkchen schalten Verzeichnung, Vignettierung und Farbsäume einzeln. Ausgegraut = das Profil enthält dafür keine Daten.</li>
     <li><b>Profile aktualisieren:</b> Einstellungen → Objektivprofile → „Objektivprofile jetzt aktualisieren“ lädt den neuesten Stand von Lensfun. Nur dann geht Lucerna ins Internet, und es werden nur Profil-Dateien geladen. Fehlt ein Objektiv auch danach, ist es bei Lensfun noch nicht eingemessen – oft passt das Profil eines ähnlichen Objektivs, z.&nbsp;B. der Vorgängerversion.</li>
   </ul>
+</section>
+
+<section id="negativ">
+  <h2>Negative umwandeln (eingescannte Filme)</h2>
+  <p>Lucerna wandelt eingescannte Farb- und Schwarzweiß-Negative in Positive um. Die orangefarbene Filmmaske von Farbnegativen wird dabei herausgerechnet.</p>
+  <figure><img src="img/negativ.jpg" alt="Negativ umwandeln im Entwickeln-Modul"><figcaption>Links unten der Scan, wie er aus dem Scanner kommt – groß das umgewandelte Bild. Rechts der Bereich „Negativ umwandeln“.</figcaption></figure>
+  <h3>So scannst du</h3>
+  <ul>
+    <li>Im Scanprogramm (z.&nbsp;B. Epson Scan 2) den Film <b>ohne Umwandlung</b> scannen: als Filmtyp <b>„Positivfilm“</b> wählen, obwohl es ein Negativ ist. So kommt das echte Negativ mit Orangemaske heraus.</li>
+    <li>Am besten <b>48 Bit Farbe</b> und als <b>TIFF</b> speichern. Automatische Korrekturen (Farbwiederherstellung, Staubentfernung, Unscharf maskieren) ausschalten – das macht Lucerna besser im Nachhinein.</li>
+    <li>Wenn möglich ein Stück <b>unbelichteten Filmrand</b> mitscannen (z.&nbsp;B. den Streifen zwischen zwei Bildern). Daran misst Lucerna die Filmmaske am genauesten.</li>
+  </ul>
+  <h3>So wandelst du um</h3>
+  <ol>
+    <li>Foto im Entwickeln-Modul öffnen, rechts „Negativ umwandeln“ aufklappen und das Häkchen <b>„Negativ in Positiv umwandeln“</b> setzen. Lucerna schätzt die Filmmaske automatisch.</li>
+    <li><b>Filmart</b> wählen: Farbnegativ oder Schwarzweiß.</li>
+    <li>Für bessere Farben <b>„⌖ Filmrand wählen“</b> anklicken und auf einen unbelichteten Filmrand im Bild klicken.</li>
+    <li>Ist der Scanner-Halter oder viel Rand mit im Bild: erst <a href="#zuschneiden">zuschneiden</a>, dann <b>„✦ Neu berechnen“</b>. Dann zählt nur der Bildausschnitt.</li>
+    <li><b>Filmkontrast</b> nach Geschmack, danach wie gewohnt mit Weißabgleich, Belichtung, Kontrast und Kurve feinjustieren. Bei Bedarf auch das Bild <a href="#zuschneiden">spiegeln</a>, falls es seitenverkehrt gescannt wurde.</li>
+  </ol>
+  <div class="tip"><b>Ganze Filmrolle auf einmal:</b> Ein Bild umwandeln und Filmrand wählen, dann <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>C</kbd> → „Negativ umwandeln (Filmmaske)“ anhaken → die übrigen Bilder derselben Rolle markieren → <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd>. Alle Bilder eines Films haben dieselbe Maske.</div>
+  <div class="tip"><b>Schon im Scanner umgewandelt?</b> Wurde beim Scannen bereits „Farbnegativfilm“ gewählt, ist das Bild schon ein Positiv – dann das Häkchen hier einfach weglassen.</div>
 </section>
 
 <section id="zusammenfuehren">
@@ -439,7 +463,9 @@
 <section id="neu">
   <h2>Was ist neu?</h2>
   <dl class="changes">
-    <dt>2.0 <span class="neu">aktuell</span></dt>
+    <dt>2.1 / 2.1.1 <span class="neu">aktuell</span></dt>
+    <dd>Eingescannte Film-Negative (Farbe und Schwarzweiß) in Positive umwandeln – mit automatischer Filmmaske, Filmrand-Pipette und Filmkontrast. Umwandlung lässt sich auf eine ganze Filmrolle übertragen.</dd>
+    <dt>2.0</dt>
     <dd>Ebenen: Einstellungsebenen mit eigener Deckkraft und Reihenfolge, neue Text- und Bildebenen (Wasserzeichen, Logos) mit Deckkraft und Füllmethoden, die beim Export mitkommen. Komplett überarbeitete, bebilderte Anleitung.</dd>
     <dt>1.9.5</dt><dd>Objektivprofile auf Knopfdruck aktualisieren; mitgelieferte Profile auf neuem Stand.</dd>
     <dt>1.9.4</dt><dd>Fensterposition, Größe und Monitor werden gemerkt. Linux: Abstürze beim Öffnen von JPEGs behoben.</dd>
