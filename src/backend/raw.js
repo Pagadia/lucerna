@@ -99,6 +99,27 @@ function limit(fn) {
   });
 }
 
+// LibRaw (dcraw_emu) kann unter Windows keine Pfade mit Sonderzeichen öffnen (°, Umlaute, ß …).
+// Dann arbeitet es auf einem Verweis (oder notfalls einer Kopie) mit einfachem Namen.
+const hasSpecial = (p) => /[^\x20-\x7e]/.test(p);
+const needsAlias = (p) => process.platform === 'win32' && hasSpecial(p);
+let _asciiDir = null;
+function asciiDir() {
+  if (_asciiDir) return _asciiDir;
+  const cands = [os.tmpdir(), path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Lucerna-temp'), path.join(path.parse(os.tmpdir()).root || 'C:\\', 'Lucerna-temp')];
+  for (const d of cands) {
+    if (process.platform === 'win32' && hasSpecial(d)) continue;
+    try { fs.mkdirSync(d, { recursive: true }); fs.accessSync(d, fs.constants.W_OK); return (_asciiDir = d); } catch (_) {}
+  }
+  return (_asciiDir = os.tmpdir());
+}
+const tmpName = (ext) => path.join(asciiDir(), `lucerna-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+function makeAlias(file) {
+  const dst = tmpName((path.extname(file) || '.raw').replace(/[^\w.]/g, ''));
+  try { fs.linkSync(file, dst); } catch (_) { fs.copyFileSync(file, dst); }
+  return dst;
+}
+
 function runDcraw(exe, args, file) {
   return new Promise((resolve, reject) => {
     const p = spawn(exe, [...args, file], { windowsHide: true });
@@ -193,27 +214,31 @@ function decode(file, mode = 'full') {
     const args = ['-4', '-o', '1', '-w', '-H', '0'];
     if (mode === 'half') args.push('-h'); else args.push('-q', '3');
     let lastErr = '';
+    let alias = null;
+    if (needsAlias(file)) try { alias = makeAlias(file); } catch (_) { /* dann normal versuchen */ }
+    try {
+    const src = alias || file;
     const tryStdout = async () => {
-      const r = await runDcraw(exe, [...args, '-Z', '-'], file);
+      const r = await runDcraw(exe, [...args, '-Z', '-'], src);
       lastErr = r.err || lastErr;
       if (r.out.length > 20 && r.out[0] === 0x50 && (r.out[1] === 0x36 || r.out[1] === 0x35)) return parsePPM(r.out, true);
       return null;
     };
     const tryFile = async (outPath, extraArgs) => {
       try { fs.unlinkSync(outPath); } catch (_) {}
-      const r = await runDcraw(exe, [...args, ...extraArgs], file);
+      const r = await runDcraw(exe, [...args, ...extraArgs], src);
       lastErr = r.err || lastErr;
       if (!fs.existsSync(outPath)) return null;
       try { return parsePPM(fs.readFileSync(outPath), true); } finally { fs.unlink(outPath, () => {}); }
     };
-    const tmp = path.join(os.tmpdir(), `lucerna-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.ppm`);
+    const tmp = tmpName('.ppm');
     // Unter Windows zuerst in eine temporäre Datei (stdout kann dort Binärdaten verfälschen)
     const attempts = process.platform === 'win32'
       ? [() => tryFile(tmp, ['-Z', tmp]), tryStdout]
       : [tryStdout, () => tryFile(tmp, ['-Z', tmp])];
     // letzter Ausweg: Standardausgabe neben der Datei (wird sofort wieder gelöscht)
-    attempts.push(() => tryFile(file + '.ppm', []));
-    attempts.push(() => tryFile(file + '.pgm', []));
+    attempts.push(() => tryFile(src + '.ppm', []));
+    attempts.push(() => tryFile(src + '.pgm', []));
     for (const a of attempts) {
       try { const r = await a(); if (r) return r; } catch (e) { lastErr = e.message; }
     }
@@ -222,8 +247,12 @@ function decode(file, mode = 'full') {
     if (/\.dng$/i.test(file)) {
       try { return await decodeLinearTiff(file, mode); } catch (e) { lastErr = lastErr || e.message; }
     }
-    const msg = String(lastErr || '').trim().split(/\r?\n/).filter(Boolean).pop() || 'unbekannter Fehler';
-    throw new Error('LibRaw konnte die Datei nicht öffnen: ' + msg);
+    let msg = String(lastErr || '').trim().split(/\r?\n/).filter(Boolean).pop() || 'unbekannter Fehler';
+    if (alias) msg = msg.split(alias).join(file);
+    const e = new Error('LibRaw konnte die Datei nicht öffnen: ' + msg);
+    e.code = /cannot open|input\/output|no such file|permission/i.test(msg) ? 'RAW_OPEN' : 'RAW_FORMAT';
+    throw e;
+    } finally { if (alias) fs.unlink(alias, () => {}); }
   });
 }
 

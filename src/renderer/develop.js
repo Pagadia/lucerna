@@ -83,6 +83,8 @@ const Dev = (() => {
       S.quick = null;
       showMsg(e.code === 'NO_LIBRAW' || /nicht gefunden/.test(e.message)
         ? 'RAW-Datei kann nicht entwickelt werden: ' + esc(e.message) + '<br><br>Bitte LibRaw in den Einstellungen einrichten.'
+        : /LibRaw/.test(e.message) && /cannot open|input\/output|no such file|permission/i.test(e.message)
+        ? 'RAW-Datei kann nicht geöffnet werden: ' + esc(e.message) + '<br><br>Die Datei ist nicht lesbar – z.&nbsp;B. weil sie gerade noch kopiert wird, das Laufwerk getrennt wurde oder die Berechtigung fehlt.'
         : /LibRaw/.test(e.message)
         ? 'RAW-Datei kann nicht entwickelt werden: ' + esc(e.message) + '<br><br>Dieses RAW-Format wird von LibRaw leider nicht unterstützt.'
         : 'Bild konnte nicht geladen werden:<br>' + esc(e.message));
